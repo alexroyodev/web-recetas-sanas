@@ -1,6 +1,6 @@
 # Spec 001 — Catálogo de platos (ficha y listado)
 
-Estado: aprobada
+Estado: implementada
 
 ## Contexto y objetivo
 Platos Sanos recrea en versión sana platos de restaurante elegidos a mano. Esta spec define la base del catálogo: la ficha de cada plato (sus datos, ingredientes, pasos y raciones) y un listado para llegar a ellos. El objetivo es que cualquiera pueda abrir un plato y cocinarlo siguiendo la receta tal como se escribió. Esta ficha es además la base de las specs siguientes (macros, vídeos).
