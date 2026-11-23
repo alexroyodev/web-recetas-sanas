@@ -1,0 +1,21 @@
+---
+/** Visible "Borrador" label, only rendered for drafts in the local dev view (RF-28, RF-30). */
+---
+
+<span class="badge">Borrador</span>
+
+<style>
+	.badge {
+		display: inline-block;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid var(--color-draft-border);
+		border-radius: 999px;
+		background: var(--color-draft-bg);
+		color: var(--color-draft-text);
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		line-height: 1.4;
+	}
+</style>

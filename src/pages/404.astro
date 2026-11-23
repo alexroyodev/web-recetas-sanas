@@ -1,0 +1,50 @@
+---
+/**
+ * "Plato no encontrado" (RF-17). The static build writes it as dist/404.html, which
+ * `astro preview` and Vercel serve for any address without a page: a dish that does not exist
+ * or a draft, which has no page in the published site (RF-27).
+ */
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Plato no encontrado" description="No hemos encontrado este plato.">
+	<section class="not-found">
+		<h1>Plato no encontrado</h1>
+		<p>La dirección no corresponde a ningún plato publicado.</p>
+		<p><a class="to-list" href="/">Ver todos los platos</a></p>
+	</section>
+</Layout>
+
+<style>
+	.not-found {
+		max-width: 36rem;
+		padding-block: 2rem;
+	}
+
+	h1 {
+		margin: 0 0 0.75rem;
+		font-family: var(--font-heading);
+		font-size: 2rem;
+		line-height: 1.2;
+	}
+
+	p {
+		margin: 0 0 1rem;
+		color: var(--color-muted);
+		font-size: 1.0625rem;
+	}
+
+	.to-list {
+		display: inline-block;
+		padding: 0.5rem 1rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.to-list:hover,
+	.to-list:focus-visible {
+		background: var(--color-chip);
+	}
+</style>

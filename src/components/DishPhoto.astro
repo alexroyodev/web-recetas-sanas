@@ -1,0 +1,53 @@
+---
+/**
+ * Photo of a dish, or the project's own generic image when it has none (RF-16).
+ * Alt text: the dish name for a real photo, "Plato sin foto" for the generic one (RNF-3).
+ */
+import { Image } from 'astro:assets';
+import genericImage from '../assets/plato-sin-foto.svg';
+import { getPhoto } from '../data/catalog';
+
+interface Props {
+	/** File name inside src/assets/dishes/, already validated by the catalog. */
+	photo?: string | undefined;
+	/** Name of the dish, used as alt text of a real photo. */
+	name: string;
+	/** Image width hint for the optimised photo, in px. */
+	width?: number;
+	/** `eager` for the first image of a page, `lazy` otherwise. */
+	loading?: 'eager' | 'lazy';
+	class?: string;
+}
+
+const { photo, name, width = 640, loading = 'lazy', class: className } = Astro.props;
+const image = photo === undefined ? undefined : getPhoto(photo);
+---
+
+<div class:list={['dish-photo', className]}>
+	{
+		image ? (
+			<Image src={image} alt={name} width={width} loading={loading} />
+		) : (
+			<Image src={genericImage} alt="Plato sin foto" class="generic" loading={loading} />
+		)
+	}
+</div>
+
+<style>
+	.dish-photo {
+		aspect-ratio: 4 / 3;
+		overflow: hidden;
+		background: #ecefe6; /* same colour as the generic image's background */
+	}
+
+	.dish-photo :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.dish-photo :global(img.generic) {
+		object-fit: contain;
+	}
+</style>

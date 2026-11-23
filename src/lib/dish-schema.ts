@@ -1,0 +1,233 @@
+/**
+ * Strict schema of a published dish (RF-1, RF-2, RF-3, RF-5, RF-6, RF-7, RF-10, RF-13, RF-22).
+ * Pure: no DOM, network or file access. Whether the photo file exists (RF-4) is checked
+ * by the catalog validator, not here.
+ *
+ * `astro/zod` re-exports Zod v4: failures are read from `result.error.issues`, each with a
+ * `path` (array of keys/indexes) and a `message`. Custom messages use the v4 `error` param.
+ */
+import { z } from 'astro/zod';
+import { normalizeText } from './text';
+
+export const DIFFICULTIES = ['fácil', 'media', 'difícil'] as const;
+
+export const MAX_DESCRIPTION_LENGTH = 160;
+export const MIN_SERVINGS = 1;
+export const MAX_SERVINGS = 12;
+
+/** Looks like a URL ("https:", "data:", "//host"…), not a file of the project (RF-3). */
+const LINK_PATTERN = /^[a-z][a-z0-9+.-]*:|^\/\//i;
+
+type IssueInput = { input?: unknown };
+
+/** Message for a required field: "missing" when absent, `invalid` otherwise. */
+function requiredMessage(invalid: string) {
+  return (issue: IssueInput) => (issue.input === undefined ? 'es obligatorio' : invalid);
+}
+
+/** Required text: trimmed; empty or whitespace-only counts as missing (RF-5, RF-22). */
+function requiredText() {
+  return z.preprocess(
+    normalizeText,
+    z.string({ error: 'es obligatorio y no puede estar vacío' }),
+  );
+}
+
+/** Optional text: trimmed; empty or whitespace-only is treated as not given (RF-5). */
+function optionalText() {
+  return z.preprocess(normalizeText, z.string().optional());
+}
+
+/**
+ * For optional fields that must be text when given (RF-1, RF-22): trims a text and treats
+ * `null` or an empty / whitespace-only text as not given (RF-5). Any other value (number,
+ * list, object, boolean) is kept as it is, so `z.string` rejects it with its own message.
+ */
+function blankToUndefined(value: unknown): unknown {
+  if (value === null || value === undefined) return undefined;
+  return typeof value === 'string' ? normalizeText(value) : value;
+}
+
+/** Positive or ranged whole number with Spanish messages. */
+function wholeNumber(rangeMessage: string) {
+  return z
+    .number({ error: requiredMessage(`debe ser un número entero; ${rangeMessage}`) })
+    .int({ error: `debe ser un número entero; ${rangeMessage}` });
+}
+
+const INGREDIENT_SHAPE_MESSAGE = 'debe ser un ingrediente con nombre y gramos o "al gusto"';
+const GROUP_SHAPE_MESSAGE = 'debe ser un grupo con título e ingredientes';
+
+/**
+ * Lets a cross-field check run even when some field already failed (RF-25: every error at
+ * once). Zod v4 skips refinements after such failures by default; only a non-object input
+ * (already reported with its own message) skips them.
+ */
+function isObjectPayload(payload: { value: unknown }): boolean {
+  return typeof payload.value === 'object' && payload.value !== null && !Array.isArray(payload.value);
+}
+
+/**
+ * One ingredient (RF-6, RF-7, RF-22): a name, and either grams in raw weight (> 0, decimals
+ * allowed) or `toTaste: true` ("al gusto"), never both and never neither. Optional note.
+ */
+export const ingredientSchema = z
+  .object(
+    {
+      name: requiredText(),
+      grams: z
+        .number({ error: 'debe ser un número mayor que 0' })
+        .positive({ error: 'debe ser un número mayor que 0' })
+        .optional(),
+      toTaste: z.literal(true, { error: 'solo admite el valor true ("al gusto")' }).optional(),
+      note: optionalText(),
+    },
+    { error: INGREDIENT_SHAPE_MESSAGE },
+  )
+  .superRefine(
+    (ingredient, ctx) => {
+      // Runs even when other fields already failed (RF-25): `grams` and `toTaste` may then
+      // hold their invalid input, so they are read as unknown.
+      const { grams, toTaste } = ingredient as { grams?: unknown; toTaste?: unknown };
+      if (toTaste === true && grams !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['grams'],
+          message: 'un ingrediente "al gusto" no puede tener gramos',
+          input: grams,
+        });
+      } else if (toTaste !== true && grams === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['grams'],
+          message: 'debe tener gramos mayores que 0 o ser "al gusto"',
+          input: grams,
+        });
+      }
+    },
+    { when: isObjectPayload },
+  );
+
+/**
+ * A group of ingredients with a title (RF-10, RF-22). The "no ingredients" message names
+ * the group by its title so the author can find it.
+ */
+export const ingredientGroupSchema = z
+  .object(
+    {
+      title: requiredText(),
+      items: z
+        .array(ingredientSchema, { error: 'debe ser una lista de ingredientes' })
+        .optional(),
+    },
+    { error: GROUP_SHAPE_MESSAGE },
+  )
+  .superRefine(
+    (group, ctx) => {
+      // Runs even when the title failed (RF-25); then the group is not named.
+      const { title, items } = group as { title?: unknown; items?: unknown };
+      if (items === undefined || (Array.isArray(items) && items.length === 0)) {
+        const name = typeof title === 'string' && title !== '' ? ` "${title}"` : '';
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items'],
+          message: `el grupo${name} debe tener al menos 1 ingrediente`,
+          input: items,
+        });
+      }
+    },
+    { when: isObjectPayload },
+  )
+  .transform((group) => ({ title: group.title, items: group.items! }));
+
+/** An entry written as a group: an object with `items` or `title` (an ingredient has neither). */
+export function looksLikeGroup(entry: unknown): boolean {
+  return typeof entry === 'object' && entry !== null && ('items' in entry || 'title' in entry);
+}
+
+/**
+ * Ingredients (RF-1, RF-10, RF-22): at least 1, written either as a single list of
+ * ingredients or as a list of groups. Mixing both is an error of the whole field. Each entry
+ * is validated with the matching schema, also in a mixed list (RF-25), so errors point to
+ * the exact entry (e.g. `ingredients.1.title`), which a plain `z.union` would not do.
+ */
+const ingredientsSchema = z
+  .array(z.unknown(), { error: requiredMessage('debe ser una lista de ingredientes o de grupos') })
+  .min(1, { error: 'debe tener al menos 1 ingrediente' })
+  .transform((entries, ctx) => {
+    const groupCount = entries.filter(looksLikeGroup).length;
+    let failed = false;
+    if (groupCount > 0 && groupCount < entries.length) {
+      failed = true;
+      ctx.issues.push({
+        code: 'custom',
+        message: 'no se pueden mezclar ingredientes sueltos y grupos',
+        input: entries,
+      });
+    }
+    // Each entry is still checked, even in a mixed list, so every error shows up (RF-25).
+    const parsed = entries.map((entry, index) => {
+      const schema = looksLikeGroup(entry) ? ingredientGroupSchema : ingredientSchema;
+      const result = schema.safeParse(entry);
+      if (!result.success) {
+        failed = true;
+        for (const issue of result.error.issues) {
+          ctx.issues.push({ code: 'custom', path: [index, ...issue.path], message: issue.message, input: entries });
+        }
+      }
+      return result.data;
+    });
+    if (failed) return z.NEVER;
+    return parsed as Ingredient[] | IngredientGroup[];
+  });
+
+/**
+ * Field schemas, kept separate so the draft view can validate field by field
+ * with the same rules (plan, decision 2).
+ */
+export const dishFieldSchemas = {
+  name: requiredText(),
+  description: requiredText().refine(
+    (text) => [...text].length <= MAX_DESCRIPTION_LENGTH,
+    { error: `no puede tener más de ${MAX_DESCRIPTION_LENGTH} caracteres` },
+  ),
+  totalMinutes: wholeNumber('mayor que 0').positive({
+    error: 'debe ser un número entero mayor que 0',
+  }),
+  difficulty: z.enum(DIFFICULTIES, {
+    error: requiredMessage('debe ser "fácil", "media" o "difícil"'),
+  }),
+  servings: wholeNumber(`de ${MIN_SERVINGS} a ${MAX_SERVINGS}`)
+    .min(MIN_SERVINGS, { error: `debe ser un número entero de ${MIN_SERVINGS} a ${MAX_SERVINGS}` })
+    .max(MAX_SERVINGS, { error: `debe ser un número entero de ${MIN_SERVINGS} a ${MAX_SERVINGS}` }),
+  inspiredBy: z.preprocess(blankToUndefined, z.string({ error: 'debe ser un texto' }).optional()),
+  photo: z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: 'debe ser el nombre de un archivo del proyecto' })
+      .refine((fileName) => !LINK_PATTERN.test(fileName), {
+        error: 'la foto debe ser un archivo del proyecto, no un enlace',
+      })
+      .optional(),
+  ),
+  ingredients: ingredientsSchema,
+  steps: z
+    .array(
+      z.preprocess(normalizeText, z.string({ error: 'el paso no puede estar vacío' })),
+      { error: requiredMessage('debe ser una lista de pasos') },
+    )
+    .min(1, { error: 'debe tener al menos 1 paso' }),
+  draft: z.boolean({ error: 'debe ser true o false' }).default(false),
+};
+
+/** Strict schema of a published dish. */
+export const publishedDishSchema = z.object(dishFieldSchemas, {
+  error: 'el plato debe ser un conjunto de campos (nombre, descripción, ingredientes…)',
+});
+
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export type Ingredient = z.output<typeof ingredientSchema>;
+export type IngredientGroup = z.output<typeof ingredientGroupSchema>;
+
+/** A valid published dish; `id` is the file name of its YAML (plan, decision 9). */
+export type Dish = z.output<typeof publishedDishSchema> & { id: string };

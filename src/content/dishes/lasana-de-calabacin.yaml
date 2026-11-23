@@ -1,0 +1,12 @@
+# CONTENIDO PROVISIONAL DE EJEMPLO: plato inventado para probar la web.
+# BORRADOR incompleto a propósito: sin descripción ni pasos y con raciones fuera de rango
+# (20), para comprobar que un borrador no rompe la web y solo se ve en local.
+name: Lasaña de calabacín
+draft: true
+totalMinutes: 50
+difficulty: media
+servings: 20
+ingredients:
+  - { name: Calabacín, grams: 400 }
+  - { name: Carne picada de pavo, grams: 250 }
+  - { name: Tomate triturado, grams: 200 }

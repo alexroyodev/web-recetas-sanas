@@ -1,0 +1,69 @@
+---
+/**
+ * Listing (RF-18–RF-21): one card per visible dish, already sorted by Spanish alphabetical
+ * order by the catalog (drafts only in `astro dev`, unnamed drafts last). Loading the catalog
+ * here also makes an invalid published dish break `astro build` / `astro dev` (RF-22).
+ */
+import DishCard from '../components/DishCard.astro';
+import Layout from '../layouts/Layout.astro';
+import { getVisibleDishes } from '../data/catalog';
+
+const dishes = await getVisibleDishes();
+---
+
+<Layout title="Platos">
+	<h1>Platos</h1>
+	{
+		dishes.length === 0 ? (
+			<p class="empty">Aún no hay platos</p>
+		) : (
+			<ul class="grid">
+				{dishes.map((dish, index) => (
+					<li>
+						<DishCard dish={dish} loading={index < 2 ? 'eager' : 'lazy'} />
+					</li>
+				))}
+			</ul>
+		)
+	}
+</Layout>
+
+<style>
+	h1 {
+		margin: 0 0 1.25rem;
+		font-family: var(--font-heading);
+		font-size: 2rem;
+		line-height: 1.2;
+	}
+
+	.grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 1rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.grid > li {
+		min-width: 0;
+	}
+
+	@media (min-width: 40rem) {
+		.grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 1.25rem;
+		}
+	}
+
+	@media (min-width: 64rem) {
+		.grid {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	.empty {
+		color: var(--color-muted);
+		font-size: 1.125rem;
+	}
+</style>

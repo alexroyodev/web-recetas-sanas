@@ -1,0 +1,23 @@
+# CONTENIDO PROVISIONAL DE EJEMPLO: plato inventado para probar la web.
+# Se sustituirá por los platos reales elegidos por el autor. Sin foto a propósito.
+# Caso de prueba: lista única de ingredientes (sin grupos) y sin restaurante.
+name: Hamburguesa de ternera con pan integral
+description: Hamburguesa casera de ternera magra con pan integral, verduras frescas y yogur en lugar de salsas.
+totalMinutes: 30
+difficulty: media
+servings: 2
+ingredients:
+  - { name: Carne picada de ternera magra (5 % grasa), grams: 250 }
+  - { name: Pan de hamburguesa integral, grams: 140, note: 2 panes }
+  - { name: Cebolla morada, grams: 40 }
+  - { name: Tomate, grams: 100 }
+  - { name: Lechuga, grams: 30 }
+  - { name: Yogur natural desnatado, grams: 60 }
+  - { name: Mostaza, grams: 10 }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Salpimienta la carne y forma 2 hamburguesas de 2 cm de grosor.
+  - Mezcla el yogur con la mostaza para la salsa.
+  - Cocina las hamburguesas en una plancha bien caliente, 4 minutos por cada lado.
+  - Tuesta ligeramente los panes.
+  - Monta con la lechuga, el tomate en rodajas, la cebolla en aros y la salsa de yogur.

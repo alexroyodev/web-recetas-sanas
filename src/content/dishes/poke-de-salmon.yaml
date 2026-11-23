@@ -1,0 +1,27 @@
+# CONTENIDO PROVISIONAL DE EJEMPLO: plato inventado para probar la web.
+# Se sustituirá por los platos reales elegidos por el autor. Sin foto a propósito.
+# Caso de prueba: ingrediente "al gusto", gramos con decimales y sin restaurante.
+name: Poke de salmón
+description: Bol fresco de salmón marinado con arroz, aguacate y verduras crujientes.
+totalMinutes: 25
+difficulty: fácil
+servings: 2
+ingredients:
+  - { name: Salmón fresco sin piel, grams: 220, note: "apto para consumo en crudo, congelado previamente" }
+  - { name: Arroz para sushi, grams: 120 }
+  - { name: Aguacate, grams: 100, note: medio aguacate }
+  - { name: Pepino, grams: 120 }
+  - { name: Edamame desgranado, grams: 80 }
+  - { name: Zanahoria, grams: 80 }
+  - { name: Salsa de soja baja en sal, grams: 12.5 }
+  - { name: Aceite de sésamo, grams: 7.25 }
+  - { name: Zumo de lima, grams: 10 }
+  - { name: Cebolleta, grams: 20 }
+  - { name: Sésamo negro, toTaste: true }
+  - { name: Sal, toTaste: true, note: 1 pizca }
+steps:
+  - Cuece el arroz, déjalo templar y sálalo ligeramente.
+  - Corta el salmón en dados y marínalo 10 minutos con la soja, el aceite de sésamo y la lima.
+  - Corta el pepino y el aguacate en dados, ralla la zanahoria y pica la cebolleta.
+  - Monta los boles con el arroz de base y el salmón, el edamame y las verduras encima.
+  - Termina con sésamo negro al gusto.

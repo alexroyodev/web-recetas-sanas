@@ -1,0 +1,34 @@
+# CONTENIDO PROVISIONAL DE EJEMPLO: plato inventado para probar la web.
+# Se sustituirá por los platos reales elegidos por el autor. Sin foto a propósito.
+# Caso de prueba: ingredientes en grupos y restaurante de inspiración indicado.
+name: Pollo teriyaki con arroz
+inspiredBy: Restaurante de ejemplo
+description: Versión ligera del clásico japonés, con salsa teriyaki casera sin azúcar añadido y arroz integral.
+totalMinutes: 35
+difficulty: fácil
+servings: 2
+ingredients:
+  - title: Para el pollo
+    items:
+      - { name: Contramuslo de pollo deshuesado y sin piel, grams: 300 }
+      - { name: Aceite de oliva virgen extra, grams: 5 }
+  - title: Para la salsa
+    items:
+      - { name: Salsa de soja baja en sal, grams: 30 }
+      - { name: Vinagre de arroz, grams: 10 }
+      - { name: Jengibre fresco rallado, grams: 5 }
+      - { name: Ajo, grams: 4, note: 1 diente }
+      - { name: Maicena, grams: 4 }
+      - { name: Agua, grams: 60 }
+  - title: Para acompañar
+    items:
+      - { name: Arroz integral, grams: 120 }
+      - { name: Brócoli, grams: 200 }
+      - { name: Sésamo tostado, grams: 4 }
+steps:
+  - Cuece el arroz integral según el paquete y escúrrelo.
+  - Corta el pollo en dados y dóralo en una sartén con el aceite a fuego medio-alto, unos 8 minutos.
+  - Mezcla la soja, el vinagre, el jengibre, el ajo picado, la maicena y el agua.
+  - Añade la salsa al pollo y cocina 3 minutos, removiendo, hasta que espese.
+  - Cuece el brócoli al vapor 5 minutos.
+  - Sirve el pollo sobre el arroz con el brócoli y espolvorea el sésamo.

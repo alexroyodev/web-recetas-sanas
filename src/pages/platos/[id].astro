@@ -1,0 +1,208 @@
+---
+/**
+ * Dish page at /platos/<id>/ (RF-14): name, photo or generic image, restaurant (only when there
+ * is one), description, total time, difficulty, servings, ingredients and numbered steps. The
+ * recipe is shown exactly as written: "Para N raciones" and quantities are never recalculated
+ * (RF-15). Paths come from the visible dishes only, so drafts get a page in `astro dev`
+ * (with the "Borrador" label, RF-28) and none in the published site (RF-27); their missing or
+ * invalid fields are simply not rendered (RF-29).
+ */
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import DishPhoto from '../../components/DishPhoto.astro';
+import DraftBadge from '../../components/DraftBadge.astro';
+import IngredientList from '../../components/IngredientList.astro';
+import Layout from '../../layouts/Layout.astro';
+import { getVisibleDishes } from '../../data/catalog';
+
+export const getStaticPaths = (async () => {
+	const dishes = await getVisibleDishes();
+	return dishes.map((dish) => ({ params: { id: dish.id }, props: { dish } }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { dish } = Astro.props;
+const isDraft = 'isDraft' in dish;
+const name = dish.name ?? '(Sin nombre)';
+const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined || dish.servings !== undefined;
+---
+
+<Layout title={name} description={dish.description}>
+	<article class="dish">
+		<p class="back"><a href="/">← Todos los platos</a></p>
+
+		<header class="intro">
+			<DishPhoto photo={dish.photo} name={name} width={960} loading="eager" class="photo" />
+			<div class="summary">
+				{isDraft && <DraftBadge />}
+				<h1>{name}</h1>
+				{dish.inspiredBy && <p class="restaurant">Inspirado en {dish.inspiredBy}</p>}
+				{dish.description && <p class="description">{dish.description}</p>}
+				{
+					hasMeta && (
+						<ul class="meta">
+							{dish.totalMinutes !== undefined && (
+								<li>
+									<span class="visually-hidden">Tiempo total: </span>
+									{dish.totalMinutes} min
+								</li>
+							)}
+							{dish.difficulty !== undefined && <li>Dificultad {dish.difficulty}</li>}
+							{dish.servings !== undefined && (
+								<li>
+									Para {dish.servings} {dish.servings === 1 ? 'ración' : 'raciones'}
+								</li>
+							)}
+						</ul>
+					)
+				}
+			</div>
+		</header>
+
+		{
+			(dish.ingredients || dish.steps) && (
+				<div class="recipe">
+					{dish.ingredients && (
+						<section class="panel" aria-labelledby="ingredientes">
+							<h2 id="ingredientes">Ingredientes</h2>
+							<IngredientList ingredients={dish.ingredients} />
+						</section>
+					)}
+					{dish.steps && (
+						<section class="panel" aria-labelledby="pasos">
+							<h2 id="pasos">Pasos</h2>
+							<ol class="steps">
+								{dish.steps.map((step) => (
+									<li>{step}</li>
+								))}
+							</ol>
+						</section>
+					)}
+				</div>
+			)
+		}
+	</article>
+</Layout>
+
+<style>
+	.back {
+		margin: 0 0 1rem;
+		font-size: 0.9375rem;
+	}
+
+	.back a {
+		text-decoration: none;
+	}
+
+	.back a:hover {
+		text-decoration: underline;
+	}
+
+	.intro {
+		display: grid;
+		gap: 1.25rem;
+		margin-bottom: 2rem;
+	}
+
+	.intro :global(.photo) {
+		border-radius: 0.75rem;
+		border: 1px solid var(--color-border);
+	}
+
+	.summary {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+
+	h1 {
+		margin: 0;
+		font-family: var(--font-heading);
+		font-size: 2rem;
+		line-height: 1.2;
+	}
+
+	.restaurant {
+		margin: 0;
+		color: var(--color-muted);
+	}
+
+	.description {
+		margin: 0;
+		font-size: 1.0625rem;
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+		margin: 0.25rem 0 0;
+		padding: 0;
+		list-style: none;
+		font-size: 0.9375rem;
+	}
+
+	.meta li {
+		padding: 0.125rem 0.75rem;
+		border-radius: 999px;
+		background: var(--color-chip);
+	}
+
+	.recipe {
+		display: grid;
+		gap: 1.25rem;
+	}
+
+	.panel {
+		min-width: 0;
+		padding: 1.25rem 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	h2 {
+		margin: 0 0 0.75rem;
+		font-family: var(--font-heading);
+		font-size: 1.5rem;
+		line-height: 1.25;
+	}
+
+	.steps {
+		display: flex;
+		flex-direction: column;
+		gap: 0.875rem;
+		margin: 0;
+		padding-left: 1.5rem;
+	}
+
+	.steps li::marker {
+		color: var(--color-accent);
+		font-weight: 700;
+	}
+
+	@media (min-width: 40rem) {
+		.panel {
+			padding: 1.5rem;
+		}
+	}
+
+	@media (min-width: 52rem) {
+		.intro {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: center;
+			gap: 2rem;
+		}
+
+		h1 {
+			font-size: 2.5rem;
+		}
+
+		.recipe {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+			align-items: start;
+		}
+	}
+</style>
