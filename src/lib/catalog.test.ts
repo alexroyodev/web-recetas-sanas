@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatAllErrors,
   formatValidationErrors,
   selectVisibleDishes,
   toDraftView,
@@ -13,9 +14,13 @@ import {
   incompleteDraftEntry,
   invalidEntryWithName,
   invalidEntryWithoutName,
+  NO_FOODS,
+  foodData,
+  foodIndex,
   validDishData,
   validEntry,
 } from './test-fixtures';
+import { validateFoodTable } from './nutrition-table';
 
 /** "dishId field" pairs, handy to compare errors without their messages. */
 function errorKeys(errors: ValidationError[]): string[] {
@@ -31,6 +36,7 @@ describe('validateCatalog — valid published dishes', () => {
         validEntry('avena', 'avena'),
       ],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(catalog.errors).toEqual([]);
     expect(catalog.published.map((dish) => dish.id)).toEqual(['avena', 'pina', 'pizza']);
@@ -38,13 +44,14 @@ describe('validateCatalog — valid published dishes', () => {
   });
 
   it('returns an empty catalog for no entries', () => {
-    expect(validateCatalog([], NO_PHOTOS)).toEqual({ published: [], drafts: [], errors: [] });
+    expect(validateCatalog([], NO_PHOTOS, foodIndex)).toEqual({ published: [], drafts: [], errors: [] });
   });
 
   it('accepts a photo that exists in the project (RF-4)', () => {
     const catalog = validateCatalog(
       [validEntry('pollo', 'Pollo', { photo: 'pollo.jpg' })],
       new Set(['pollo.jpg']),
+      foodIndex,
     );
     expect(catalog.errors).toEqual([]);
     expect(catalog.published[0]?.photo).toBe('pollo.jpg');
@@ -56,6 +63,7 @@ describe('validateCatalog — invalid published dishes (RF-22, RF-24, RF-25)', (
     const catalog = validateCatalog(
       [validEntry('ok', 'Plato correcto'), invalidEntryWithName(), invalidEntryWithoutName()],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(errorKeys(catalog.errors)).toEqual([
       'tortilla-ligera servings',
@@ -69,13 +77,13 @@ describe('validateCatalog — invalid published dishes (RF-22, RF-24, RF-25)', (
   });
 
   it('identifies a dish without a name by its id (RF-24)', () => {
-    const [error] = validateCatalog([invalidEntryWithoutName()], NO_PHOTOS).errors;
+    const [error] = validateCatalog([invalidEntryWithoutName()], NO_PHOTOS, foodIndex).errors;
     expect(error).toMatchObject({ dishId: 'plato-sin-nombre', field: 'name' });
     expect(error?.dishName).toBeUndefined();
   });
 
   it('keeps the name of a dish that has one, to identify it', () => {
-    const [error] = validateCatalog([invalidEntryWithName()], NO_PHOTOS).errors;
+    const [error] = validateCatalog([invalidEntryWithName()], NO_PHOTOS, foodIndex).errors;
     expect(error).toMatchObject({ dishId: 'tortilla-ligera', dishName: 'Tortilla ligera' });
   });
 
@@ -83,6 +91,7 @@ describe('validateCatalog — invalid published dishes (RF-22, RF-24, RF-25)', (
     const catalog = validateCatalog(
       [validEntry('pollo', 'Pollo', { photo: 'no-existe.jpg' })],
       new Set(['pollo.jpg']),
+      foodIndex,
     );
     expect(catalog.errors).toEqual([
       expect.objectContaining({ dishId: 'pollo', field: 'photo' }),
@@ -95,6 +104,7 @@ describe('validateCatalog — invalid published dishes (RF-22, RF-24, RF-25)', (
     const catalog = validateCatalog(
       [validEntry('pollo', 'Pollo', { photo: 'no-existe.jpg', servings: 0 })],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(errorKeys(catalog.errors)).toEqual(['pollo servings', 'pollo photo']);
   });
@@ -103,6 +113,7 @@ describe('validateCatalog — invalid published dishes (RF-22, RF-24, RF-25)', (
     const catalog = validateCatalog(
       [validEntry('pollo', 'Pollo', { photo: 'https://example.com/pollo.jpg' })],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(catalog.errors).toEqual([
       expect.objectContaining({
@@ -113,13 +124,13 @@ describe('validateCatalog — invalid published dishes (RF-22, RF-24, RF-25)', (
   });
 
   it.each([['"true"'], [1], [null], ['sí']])('rejects draft that is not a boolean (%s)', (draft) => {
-    const catalog = validateCatalog([validEntry('pollo', 'Pollo', { draft })], NO_PHOTOS);
+    const catalog = validateCatalog([validEntry('pollo', 'Pollo', { draft })], NO_PHOTOS, foodIndex);
     expect(errorKeys(catalog.errors)).toEqual(['pollo draft']);
     expect(catalog.published).toEqual([]);
   });
 
   it('treats draft: false as a published dish', () => {
-    const catalog = validateCatalog([validEntry('pollo', 'Pollo', { draft: false })], NO_PHOTOS);
+    const catalog = validateCatalog([validEntry('pollo', 'Pollo', { draft: false })], NO_PHOTOS, foodIndex);
     expect(catalog.errors).toEqual([]);
     expect(catalog.published).toHaveLength(1);
   });
@@ -138,6 +149,7 @@ describe('validateCatalog — a dish file that is not a set of fields (RF-22, RF
     const catalog = validateCatalog(
       [{ id: 'roto', data }, invalidEntryWithoutName(), validEntry('ok', 'Plato correcto')],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(catalog.errors[0]).toEqual({ dishId: 'roto', field: '', fieldLabel: 'plato', message: NOT_A_DISH });
     expect(errorKeys(catalog.errors)).toEqual(['roto ', 'plato-sin-nombre name', 'plato-sin-nombre steps']);
@@ -146,7 +158,7 @@ describe('validateCatalog — a dish file that is not a set of fields (RF-22, RF
   });
 
   it('names it by its id in the single error text', () => {
-    const { errors } = validateCatalog([{ id: 'roto', data: null }, invalidEntryWithoutName()], NO_PHOTOS);
+    const { errors } = validateCatalog([{ id: 'roto', data: null }, invalidEntryWithoutName()], NO_PHOTOS, foodIndex);
     const lines = formatValidationErrors(errors).split('\n');
     expect(lines[0]).toBe('3 errores en 2 platos:');
     expect(lines[1]).toBe(`- Plato roto: plato — ${NOT_A_DISH}`);
@@ -158,6 +170,7 @@ describe('validateCatalog — repeated names among published dishes (RF-23)', ()
     const catalog = validateCatalog(
       [validEntry('pollo-teriyaki', 'Pollo teriyaki'), validEntry('pollo-2', 'pollo teriyáki')],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(errorKeys(catalog.errors)).toEqual(['pollo-teriyaki name', 'pollo-2 name']);
     for (const error of catalog.errors) {
@@ -169,7 +182,7 @@ describe('validateCatalog — repeated names among published dishes (RF-23)', ()
   });
 
   it('does not treat "Pina" and "Piña" as the same name', () => {
-    const catalog = validateCatalog([validEntry('pina', 'Pina'), validEntry('pinya', 'Piña')], NO_PHOTOS);
+    const catalog = validateCatalog([validEntry('pina', 'Pina'), validEntry('pinya', 'Piña')], NO_PHOTOS, foodIndex);
     expect(catalog.errors).toEqual([]);
     expect(catalog.published.map((dish) => dish.name)).toEqual(['Pina', 'Piña']);
   });
@@ -178,6 +191,7 @@ describe('validateCatalog — repeated names among published dishes (RF-23)', ()
     const catalog = validateCatalog(
       [validEntry('a', 'Gazpacho'), validEntry('b', 'GAZPACHO', { servings: 0 })],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(errorKeys(catalog.errors)).toEqual(['a name', 'b servings', 'b name']);
   });
@@ -186,13 +200,14 @@ describe('validateCatalog — repeated names among published dishes (RF-23)', ()
     const catalog = validateCatalog(
       [validEntry('a', 'Gazpacho'), validEntry('b', 'gazpacho'), validEntry('c', 'Gazpachó')],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(errorKeys(catalog.errors)).toEqual(['a name', 'b name', 'c name']);
   });
 });
 
 describe('formatValidationErrors (RF-22, RF-24, RF-25)', () => {
-  const errors = validateCatalog([invalidEntryWithName(), invalidEntryWithoutName()], NO_PHOTOS).errors;
+  const errors = validateCatalog([invalidEntryWithName(), invalidEntryWithoutName()], NO_PHOTOS, foodIndex).errors;
   const text = formatValidationErrors(errors);
   const lines = text.split('\n');
 
@@ -219,12 +234,13 @@ describe('formatValidationErrors (RF-22, RF-24, RF-25)', () => {
     const [error] = validateCatalog(
       [validEntry('pollo', 'Pollo', { ingredients: [{ name: 'Huevo', grams: 60 }, { name: 'Sal' }] })],
       NO_PHOTOS,
+      foodIndex,
     ).errors;
     expect(formatValidationErrors([error!])).toContain('ingrediente 2 ("Sal"): gramos [ingredients.1.grams]');
   });
 
   it('uses the singular for a single error', () => {
-    const one = validateCatalog([validEntry('pollo', 'Pollo', { servings: 0 })], NO_PHOTOS).errors;
+    const one = validateCatalog([validEntry('pollo', 'Pollo', { servings: 0 })], NO_PHOTOS, foodIndex).errors;
     expect(formatValidationErrors(one).split('\n')[0]).toBe('1 error en 1 plato:');
   });
 
@@ -236,6 +252,7 @@ describe('formatValidationErrors (RF-22, RF-24, RF-25)', () => {
     const mixed = validateCatalog(
       [validEntry('a', 'Gazpacho', { servings: 0 }), validEntry('b', 'gazpacho'), validEntry('c', 'Pisto', { totalMinutes: 0 })],
       NO_PHOTOS,
+      foodIndex,
     ).errors;
     const dishOrder = formatValidationErrors(mixed)
       .split('\n')
@@ -247,13 +264,13 @@ describe('formatValidationErrors (RF-22, RF-24, RF-25)', () => {
 
 describe('fixtures', () => {
   it('validDishData is a valid published dish', () => {
-    expect(validateCatalog([entry('x', validDishData())], NO_PHOTOS).errors).toEqual([]);
+    expect(validateCatalog([entry('x', validDishData())], NO_PHOTOS, foodIndex).errors).toEqual([]);
   });
 });
 
 describe('validateCatalog — drafts (RF-26, RF-29, RF-31)', () => {
   it('accepts an incomplete draft without errors and leaves the bad fields undefined', () => {
-    const catalog = validateCatalog([incompleteDraftEntry()], NO_PHOTOS);
+    const catalog = validateCatalog([incompleteDraftEntry()], NO_PHOTOS, foodIndex);
     expect(catalog.errors).toEqual([]);
     expect(catalog.published).toEqual([]);
     expect(catalog.drafts).toHaveLength(1);
@@ -272,6 +289,7 @@ describe('validateCatalog — drafts (RF-26, RF-29, RF-31)', () => {
         draftEntry('pollo-3', { name: 'Pollo Teriyaki' }),
       ],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(catalog.errors).toEqual([]);
     expect(catalog.published.map((dish) => dish.id)).toEqual(['pollo']);
@@ -281,7 +299,7 @@ describe('validateCatalog — drafts (RF-26, RF-29, RF-31)', () => {
   it('validates the same dish fully once it is published (draft: false)', () => {
     const draft = incompleteDraftEntry();
     const published = entry(draft.id, { ...(draft.data as Record<string, unknown>), draft: false });
-    const catalog = validateCatalog([published], NO_PHOTOS);
+    const catalog = validateCatalog([published], NO_PHOTOS, foodIndex);
     expect(errorKeys(catalog.errors)).toEqual(['lasana-calabacin servings', 'lasana-calabacin steps']);
     expect(catalog.drafts).toEqual([]);
     expect(catalog.published).toEqual([]);
@@ -291,6 +309,7 @@ describe('validateCatalog — drafts (RF-26, RF-29, RF-31)', () => {
     const catalog = validateCatalog(
       [validEntry('pollo', 'Pollo teriyaki'), validEntry('pollo-2', 'pollo teriyáki', { draft: false })],
       NO_PHOTOS,
+      foodIndex,
     );
     expect(errorKeys(catalog.errors)).toEqual(['pollo name', 'pollo-2 name']);
   });
@@ -385,7 +404,7 @@ describe('toDraftView (RF-29, RF-30)', () => {
 describe('drafts with optional texts that are not text (RF-1, RF-3, RF-29)', () => {
   it.each([5, ['pollo.jpg'], { file: 'pollo.jpg' }, true])('drops photo = %j and inspiredBy of the same kind without errors', (value) => {
     const data = validDishData({ photo: value, inspiredBy: value });
-    const catalog = validateCatalog([draftEntry('pollo', data)], new Set(['pollo.jpg']));
+    const catalog = validateCatalog([draftEntry('pollo', data)], new Set(['pollo.jpg']), foodIndex);
     expect(catalog.errors).toEqual([]);
     const view = toDraftView(draftEntry('pollo', data), new Set(['pollo.jpg']));
     expect(view).not.toHaveProperty('photo');
@@ -413,6 +432,7 @@ describe('selectVisibleDishes (RF-20, RF-21, RF-27, RF-28, RF-30)', () => {
       draftEntry('pinza', { name: 'Pinza', servings: 20 }),
     ],
     NO_PHOTOS,
+      foodIndex,
   );
 
   it('returns only the published dishes without drafts', () => {
@@ -432,14 +452,372 @@ describe('selectVisibleDishes (RF-20, RF-21, RF-27, RF-28, RF-30)', () => {
   });
 
   it('returns an empty list for an empty catalog, with or without drafts', () => {
-    const empty = validateCatalog([], NO_PHOTOS);
+    const empty = validateCatalog([], NO_PHOTOS, foodIndex);
     expect(empty).toEqual({ published: [], drafts: [], errors: [] });
     expect(selectVisibleDishes(empty, { includeDrafts: false })).toEqual([]);
     expect(selectVisibleDishes(empty, { includeDrafts: true })).toEqual([]);
   });
 
   it('shows nothing on the published site when every dish is a draft', () => {
-    const onlyDrafts = validateCatalog([draftEntry('a', { name: 'A' })], NO_PHOTOS);
+    const onlyDrafts = validateCatalog([draftEntry('a', { name: 'A' })], NO_PHOTOS, foodIndex);
     expect(selectVisibleDishes(onlyDrafts, { includeDrafts: false })).toEqual([]);
+  });
+});
+
+describe('ingredients without a name in the error messages (spec 002, RF-13)', () => {
+  /** Formatted error lines (without the header) of a published dish with these ingredients. */
+  function errorLines(ingredients: unknown): string[] {
+    const { errors } = validateCatalog([validEntry('pollo', 'Pollo', { ingredients })], NO_PHOTOS, foodIndex);
+    return formatValidationErrors(errors).split('\n').slice(1);
+  }
+
+  it('names the fifth ingredient without a name "(sin nombre, n.º 5)", counting inside the groups', () => {
+    const lines = errorLines([
+      {
+        title: 'Base',
+        items: [
+          { name: 'Arroz', grams: 100, food: 'arroz' },
+          { name: 'Salmón', grams: 200, food: 'salmon-crudo' },
+        ],
+      },
+      {
+        title: 'Salsa',
+        items: [{ name: 'Soja', grams: 15, food: 'soja' }, { name: 'Miel', grams: 10, food: 'miel' }, { grams: 0 }],
+      },
+    ]);
+    // Without a name, with 0 g and without a food: the errors of spec 001 and spec 002 together (RF-12, RF-13).
+    expect(lines).toEqual([
+      '- Plato "Pollo" (pollo): grupo "Salsa", ingrediente (sin nombre, n.º 5): nombre [ingredients.1.items.2.name] — es obligatorio y no puede estar vacío',
+      '- Plato "Pollo" (pollo): grupo "Salsa", ingrediente (sin nombre, n.º 5): gramos [ingredients.1.items.2.grams] — debe ser un número mayor que 0',
+      '- Plato "Pollo" (pollo): grupo "Salsa", ingrediente (sin nombre, n.º 5): alimento [ingredients.1.items.2.food] — sin alimento',
+    ]);
+  });
+
+  it('names a loose fifth ingredient with a blank name, or that is not an ingredient with data, by its global number', () => {
+    const named = [1, 2, 3, 4].map((n) => ({ name: `Ingrediente ${n}`, grams: 10, food: 'arroz' }));
+    expect(errorLines([...named, { name: '   ', grams: 0 }])).toContain(
+      '- Plato "Pollo" (pollo): ingrediente (sin nombre, n.º 5): gramos [ingredients.4.grams] — debe ser un número mayor que 0',
+    );
+    expect(errorLines([...named, 'Sal 5 g'])).toEqual([
+      '- Plato "Pollo" (pollo): ingrediente (sin nombre, n.º 5) [ingredients.4] — debe ser un ingrediente con nombre y gramos o "al gusto"',
+    ]);
+  });
+
+  it('counts a group without a list of ingredients as 0 and a loose entry of a mixed list as 1', () => {
+    const lines = errorLines([
+      { title: 'Vacío', items: 'nada' },
+      { name: 'Huevo', grams: 60 },
+      { title: 'Salsa', items: [{ name: 'Soja', grams: 15 }, { grams: 5, toTaste: true }] },
+    ]);
+    expect(lines.some((line) => line.includes('grupo "Salsa", ingrediente (sin nombre, n.º 3): nombre'))).toBe(true);
+  });
+
+  it('keeps naming an ingredient with a name by its position and name', () => {
+    const items = [
+      { name: 'Huevo', grams: 60, food: 'huevo' },
+      { name: 'Sal', grams: 0, food: 'sal' },
+    ];
+    expect(errorLines([{ title: 'Base', items }])).toEqual([
+      '- Plato "Pollo" (pollo): grupo "Base", ingrediente 2 ("Sal"): gramos [ingredients.0.items.1.grams] — debe ser un número mayor que 0',
+    ]);
+  });
+});
+
+describe('unknown keys of ingredients in the catalog (spec 002, RF-11, RF-28)', () => {
+  it('reports the dish, the ingredient and the unknown key of a published dish', () => {
+    const { errors, published } = validateCatalog(
+      [validEntry('pollo', 'Pollo', { ingredients: [{ name: 'Huevo', grams: 60, fod: 'huevo' }] })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(published).toEqual([]);
+    expect(formatValidationErrors(errors).split('\n')[1]).toBe(
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Huevo"): fod [ingredients.0.fod] — clave desconocida "fod"',
+    );
+  });
+
+  it('shows an unknown key like "constructor" by its name', () => {
+    const { errors } = validateCatalog(
+      [validEntry('pollo', 'Pollo', { ingredients: [{ name: 'Huevo', grams: 60, food: 'huevo', constructor: 1 }] })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(errors.map((error) => error.fieldLabel)).toEqual(['ingrediente 1 ("Huevo"): constructor']);
+  });
+
+  it('ignores unknown keys of a draft ingredient and keeps the ingredient in the draft view', () => {
+    const draft = draftEntry('pollo', validDishData({ ingredients: [{ name: 'Huevo', grams: 60, fod: 'huevo' }] }));
+    const catalog = validateCatalog([draft], NO_PHOTOS, foodIndex);
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.drafts[0]!.ingredients).toEqual([{ name: 'Huevo', grams: 60 }]);
+    expect(
+      toDraftView(draftEntry('x', { ingredients: [{ title: 'Base', items: [{ name: 'Huevo', grams: 60, peso: 1 }] }] }), NO_PHOTOS)
+        .ingredients,
+    ).toEqual([{ title: 'Base', items: [{ name: 'Huevo', grams: 60 }] }]);
+  });
+});
+
+describe('food links of published dishes (spec 002, RF-9, RF-10, RF-12)', () => {
+  /** Errors of a published dish "Pollo" with these ingredients, against the test table. */
+  function linkErrors(ingredients: unknown, foods = foodIndex): ValidationError[] {
+    return validateCatalog([validEntry('pollo', 'Pollo', { ingredients })], NO_PHOTOS, foods).errors;
+  }
+
+  it('the test table has no errors and every fixture dish is linked', () => {
+    expect(foodIndex.errors).toEqual([]);
+    expect(foodIndex.index.size).toBe(foodData().length);
+    expect(linkErrors(validDishData().ingredients)).toEqual([]);
+  });
+
+  it('reports an ingredient that counts without a food: "sin alimento" with the path .food (RF-9)', () => {
+    const catalog = validateCatalog(
+      [validEntry('pollo', 'Pollo', { ingredients: [{ name: 'Huevo', grams: 60 }] })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([
+      {
+        dishId: 'pollo',
+        dishName: 'Pollo',
+        field: 'ingredients.0.food',
+        fieldLabel: 'ingrediente 1 ("Huevo"): alimento',
+        message: 'sin alimento',
+      },
+    ]);
+    expect(catalog.published).toEqual([]);
+  });
+
+  it.each([[''], ['   '], [null]])('treats a food given as %j as "sin alimento" (definition of food given)', (food) => {
+    expect(linkErrors([{ name: 'Huevo', grams: 60, food }]).map((error) => error.message)).toEqual(['sin alimento']);
+  });
+
+  it('reports a food that does not exist: "alimento no encontrado: Salmon-crudo" (RF-9)', () => {
+    const errors = linkErrors([{ name: 'Salmón', grams: 200, food: 'Salmon-crudo' }]);
+    expect(errors).toEqual([
+      expect.objectContaining({ field: 'ingredients.0.food', message: 'alimento no encontrado: Salmon-crudo' }),
+    ]);
+    expect(formatValidationErrors(errors).split('\n')[1]).toBe(
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Salmón"): alimento [ingredients.0.food] — alimento no encontrado: Salmon-crudo',
+    );
+  });
+
+  it('finds a food written with spaces around it', () => {
+    expect(linkErrors([{ name: 'Salmón', grams: 200, food: ' salmon-crudo ' }])).toEqual([]);
+  });
+
+  it.each([
+    [123, 'alimento no encontrado: 123'],
+    [[1], 'alimento no encontrado: [1]'],
+    [true, 'alimento no encontrado: true'],
+  ])('reports a food that is not a text (%j) as not found', (food, message) => {
+    expect(linkErrors([{ name: 'Huevo', grams: 60, food }]).map((error) => error.message)).toEqual([message]);
+  });
+
+  it('reports an "al gusto" ingredient with a food that does not exist, inside a group (RF-10)', () => {
+    const errors = linkErrors([
+      { title: 'Base', items: [{ name: 'Huevo', grams: 60, food: 'huevo' }, { name: 'Sal', toTaste: true, food: 'sal-fina' }] },
+    ]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'ingredients.0.items.1.food',
+        fieldLabel: 'grupo "Base", ingrediente 2 ("Sal"): alimento',
+        message: 'alimento no encontrado: sal-fina',
+      }),
+    ]);
+  });
+
+  it('accepts an "al gusto" ingredient without a food or with a food that exists (RF-10)', () => {
+    expect(
+      linkErrors([
+        { name: 'Huevo', grams: 60, food: 'huevo' },
+        { name: 'Sal', toTaste: true },
+        { name: 'Pimienta', toTaste: true, food: '  ' },
+        { name: 'Sal gorda', toTaste: true, food: 'sal' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('reports both errors of an ingredient with 0 g and without a food (RF-12)', () => {
+    const errors = linkErrors([{ name: 'Yogur', grams: 0 }]);
+    expect(errors.map((error) => `${error.field} — ${error.message}`)).toEqual([
+      'ingredients.0.grams — debe ser un número mayor que 0',
+      'ingredients.0.food — sin alimento',
+    ]);
+  });
+
+  it('checks the links even when the ingredient list or other fields fail (RF-12)', () => {
+    const errors = linkErrors([{ name: 'Huevo', grams: 60 }, { title: 'Salsa', items: [{ name: 'Soja', grams: 15, food: 'soya' }] }]);
+    expect(errors.map((error) => `${error.field} — ${error.message}`)).toEqual([
+      'ingredients — no se pueden mezclar ingredientes sueltos y grupos',
+      'ingredients.0.food — sin alimento',
+      'ingredients.1.items.0.food — alimento no encontrado: soya',
+    ]);
+  });
+
+  it('adds nothing for an entry that is not an ingredient with data (the schema already reports it)', () => {
+    expect(linkErrors(['Huevo 60 g']).map((error) => error.field)).toEqual(['ingredients.0']);
+  });
+
+  it('does not report as not found a food that is in the table with invalid data (its table error stops the build)', () => {
+    const table = validateFoodTable([...foodData(), { id: 'pepino', name: 'Pepino', kcal: -1 }], { exists: true });
+    expect(table.errors.length).toBeGreaterThan(0);
+    expect(linkErrors([{ name: 'Pepino', grams: 80, food: 'pepino' }], table)).toEqual([]);
+  });
+
+  it('collects the link errors of every dish together with the other errors (RF-12)', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('a', 'Plato A', { servings: 0, ingredients: [{ name: 'Huevo', grams: 60 }] }),
+        validEntry('b', 'Plato B', { ingredients: [{ name: 'Miel', grams: 10, food: 'miel-de-cana' }] }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(errorKeys(catalog.errors)).toEqual(['a servings', 'a ingredients.0.food', 'b ingredients.0.food']);
+  });
+
+  it('accepts drafts with missing or unknown foods, also "al gusto" ones (RF-28, RF-29)', () => {
+    const catalog = validateCatalog(
+      [
+        draftEntry(
+          'borrador',
+          validDishData({
+            ingredients: [
+              { name: 'Pepino', grams: 80 },
+              { name: 'Edamame', grams: 50, food: 'edamame' },
+              { name: 'Sal', toTaste: true, food: 'no-existe' },
+              { name: 'Soja', grams: 15, food: 123 },
+            ],
+          }),
+        ),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.drafts.map((draft) => draft.id)).toEqual(['borrador']);
+  });
+
+  it('builds the site with an empty or missing table when every ingredient is "al gusto" (RF-6)', () => {
+    const ingredients = [
+      { name: 'Sal', toTaste: true },
+      { name: 'Pimienta', toTaste: true },
+    ];
+    for (const foods of [NO_FOODS, validateFoodTable([], { exists: true })]) {
+      const catalog = validateCatalog([validEntry('pollo', 'Pollo', { ingredients })], NO_PHOTOS, foods);
+      expect(catalog.errors).toEqual([]);
+      expect(catalog.published).toHaveLength(1);
+    }
+  });
+
+  it('reports every ingredient with a food when the table does not exist (RF-6, RF-9)', () => {
+    expect(linkErrors(validDishData().ingredients, NO_FOODS).map((error) => error.message)).toEqual([
+      'alimento no encontrado: pollo-contramuslo',
+    ]);
+  });
+});
+
+describe('formatAllErrors (spec 002, RF-12)', () => {
+  const table = validateFoodTable(
+    [
+      { id: 'pepino', name: 'Pepino', source: { database: 'BEDCA', reference: '1' }, kcal: 50, protein: 1, carbs: 2, fat: 0.1 },
+      { name: 'Sin id', source: { database: 'USDA', reference: '2' }, kcal: 0, protein: 0, carbs: 0, fat: 0 },
+    ],
+    { exists: true },
+  );
+  const dishErrors = validateCatalog(
+    [validEntry('pollo', 'Pollo', { ingredients: [{ name: 'Huevo', grams: 0 }] })],
+    NO_PHOTOS,
+    foodIndex,
+  ).errors;
+
+  it('joins the table errors and the dish errors in a single text, table first, with one header', () => {
+    expect(table.errors).toHaveLength(2);
+    expect(formatAllErrors(table.errors, dishErrors).split('\n')).toEqual([
+      '4 errores: 2 en la tabla nutricional y 2 en 1 plato',
+      '- alimento "pepino": kcal [kcal] — kcal de la tabla 50 y kcal calculadas 12,9 difieren más del margen (10)',
+      '- alimento n.º 2 de la tabla: identificador [id] — es obligatorio',
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Huevo"): gramos [ingredients.0.grams] — debe ser un número mayor que 0',
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Huevo"): alimento [ingredients.0.food] — sin alimento',
+    ]);
+  });
+
+  it('leaves out the part of the header that has no errors', () => {
+    expect(formatAllErrors([], dishErrors).split('\n')[0]).toBe('2 errores: 2 en 1 plato');
+    expect(formatAllErrors(table.errors.slice(0, 1), []).split('\n')).toEqual([
+      '1 error: 1 en la tabla nutricional',
+      '- alimento "pepino": kcal [kcal] — kcal de la tabla 50 y kcal calculadas 12,9 difieren más del margen (10)',
+    ]);
+  });
+
+  it('shows an error of the whole table once, without repeating its name', () => {
+    const notAList = validateFoodTable({ id: 'pepino' }, { exists: true });
+    expect(formatAllErrors(notAList.errors, [])).toBe(
+      '1 error: 1 en la tabla nutricional\n- tabla nutricional — debe ser una lista de alimentos',
+    );
+  });
+
+  it('returns an empty text when there are no errors', () => {
+    expect(formatAllErrors([], [])).toBe('');
+  });
+});
+
+describe('nutrition of the dishes in the catalog (spec 002, RF-14, RF-25, RF-26)', () => {
+  it('gives each valid published dish its macros per serving', () => {
+    const catalog = validateCatalog([validEntry('pollo', 'Pollo')], NO_PHOTOS, foodIndex);
+    expect(catalog.errors).toEqual([]);
+    const [dish] = catalog.published;
+    expect(dish!.nutrition.kind).toBe('values');
+    // 300 g of chicken (20 g protein, 4,4 g fat per 100 g), 2 servings: 30 g protein, 6,6 g fat, 179,4 kcal.
+    expect(dish!.nutrition).toMatchObject({
+      kind: 'values',
+      display: { kcal: '179', protein: '30 g', carbs: '0 g', fat: '6,6 g' },
+      sources: [{ name: 'Contramuslo de pollo, crudo', database: 'USDA', reference: 'TEST-pollo-contramuslo' }],
+    });
+  });
+
+  it('hides the macros of a published dish whose ingredients are all "al gusto"', () => {
+    const catalog = validateCatalog(
+      [validEntry('ensalada', 'Ensalada', { ingredients: [{ name: 'Sal', toTaste: true }] })],
+      NO_PHOTOS,
+      NO_FOODS,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published[0]!.nutrition).toEqual({ kind: 'hidden' });
+  });
+
+  it('gives each draft its nutrition: values when complete, "Macros incompletas" otherwise', () => {
+    const catalog = validateCatalog(
+      [
+        draftEntry('completo', validDishData({ name: 'Completo' })),
+        incompleteDraftEntry(),
+        draftEntry('sin-enlazar', validDishData({ name: 'Sin enlazar', ingredients: [{ name: 'Pepino', grams: 100 }] })),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    const byId = Object.fromEntries(catalog.drafts.map((draft) => [draft.id, draft.nutrition]));
+    expect(byId.completo!.kind).toBe('values');
+    expect(byId['lasana-calabacin']).toEqual({ kind: 'incomplete', message: 'Macros incompletas: faltan las raciones' });
+    expect(byId['sin-enlazar']).toEqual({ kind: 'incomplete', message: 'Macros incompletas: faltan Pepino' });
+  });
+
+  it('never gives "Macros incompletas" to the valid published dishes of the fixtures', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('pollo', 'Pollo'),
+        validEntry('grupos', 'Grupos', {
+          ingredients: [
+            { title: 'Base', items: [{ name: 'Huevo', grams: 60, food: 'huevo' }] },
+            { title: 'Salsa', items: [{ name: 'Yogur', grams: 125, food: ' yogur ' }, { name: 'Sal', toTaste: true, food: 'sal' }] },
+          ],
+        }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published.map((dish) => dish.nutrition.kind)).toEqual(['values', 'values']);
   });
 });

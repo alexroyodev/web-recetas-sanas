@@ -1,0 +1,232 @@
+# Tabla nutricional de Platos Sanos (spec 002).
+# Valores por 100 g de la parte comestible, del alimento tal como entra en la receta.
+# carbs = hidratos TOTALES (con fibra): USDA "Carbohydrate, by difference" tal cual;
+#         BEDCA "carbohidratos" (disponibles) + "fibra, dietetica total".
+# kcal BEDCA: BEDCA solo publica la energía en kJ; su web muestra las kcal como
+#         0,24 · kJ redondeado (foodresponse2.xsl). Se copia esa cifra y se anota el kJ.
+# Referencias: BEDCA = identificador del alimento (f_id) en bedca.net;
+#              USDA = FDC ID de FoodData Central (SR Legacy, salvo cebolla-morada: Foundation).
+
+# --- Poke de salmón ---
+
+- id: salmon
+  name: Salmón
+  source: { database: BEDCA, reference: "2626" }   # 756,8 kJ
+  kcal: 182
+  protein: 18.4
+  carbs: 0          # BEDCA: 0 disp. + 0 fibra
+  fat: 12
+
+- id: arroz
+  name: Arroz
+  source: { database: BEDCA, reference: "2660" }   # 1614,3 kJ
+  kcal: 387
+  protein: 7
+  carbs: 86.2       # BEDCA: 86 disp. + 0,2 fibra
+  fat: 0.9
+
+- id: aguacate
+  name: Aguacate
+  source: { database: BEDCA, reference: "2216" }   # 569,8 kJ
+  kcal: 137
+  protein: 1.5
+  carbs: 6.7        # BEDCA: 0,4 disp. + 6,3 fibra
+  fat: 12
+
+- id: pepino
+  name: Pepino
+  source: { database: BEDCA, reference: "2407" }   # 49,6 kJ
+  kcal: 12
+  protein: 0.7
+  carbs: 2.8        # BEDCA: 2 disp. + 0,8 fibra
+  fat: 0.1
+
+- id: salsa-de-soja-baja-en-sal
+  name: Salsa de soja baja en sal (shoyu)
+  source: { database: USDA, reference: "172473" }  # Soy sauce made from soy and wheat (shoyu), low sodium
+  kcal: 57
+  protein: 9.05
+  carbs: 5.59
+  fat: 0.3
+
+- id: aceite-de-sesamo
+  name: Aceite de sésamo
+  source: { database: BEDCA, reference: "752" }    # 3700 kJ
+  kcal: 888
+  protein: 0
+  carbs: 0          # BEDCA: 0 disp. + 0 fibra
+  fat: 100
+
+- id: zumo-de-lima-envasado
+  name: Zumo de lima, envasado
+  source: { database: BEDCA, reference: "1089" }   # 64,125 kJ
+  kcal: 15
+  protein: 0.3
+  carbs: 3.3        # BEDCA: 3,2 disp. + 0,1 fibra
+  fat: 0.125
+
+- id: cebolleta
+  name: Cebolleta, cruda
+  source: { database: USDA, reference: "170005" }  # Onions, spring or scallions (includes tops and bulb), raw
+  kcal: 32
+  protein: 1.83
+  carbs: 7.34
+  fat: 0.19
+
+- id: edamame
+  name: Edamame congelado, crudo
+  source: { database: USDA, reference: "168410" }  # Edamame, frozen, unprepared (no está en BEDCA)
+  kcal: 109
+  protein: 11.22
+  carbs: 7.61
+  fat: 4.73
+
+# BEDCA 2424 "Zanahoria, cruda" no pasa la comprobación de kcal (34 frente a 44,3):
+# por decisión del usuario, se usa la entrada de USDA.
+- id: zanahoria
+  name: Zanahoria, cruda
+  source: { database: USDA, reference: "170393" }  # Carrots, raw
+  kcal: 41
+  protein: 0.93
+  carbs: 9.58
+  fat: 0.24
+
+# --- Hamburguesa de ternera ---
+
+# BEDCA no tiene cebolla morada (y su "Cebolla", 2381, no tiene dato de grasa).
+- id: cebolla-morada
+  name: Cebolla morada, cruda
+  source: { database: USDA, reference: "790577" }  # Onions, red, raw (Foundation)
+  kcal: 44
+  protein: 0.94
+  carbs: 9.93
+  fat: 0.1
+
+- id: carne-picada-vacuno-5-grasa
+  name: Carne picada de vacuno 95 % magra, cruda
+  source: { database: USDA, reference: "171790" }  # Beef, ground, 95% lean meat / 5% fat, raw
+  kcal: 137
+  protein: 21.41
+  carbs: 0
+  fat: 5
+
+- id: pan-de-hamburguesa-integral
+  name: Pan de hamburguesa integral
+  source: { database: USDA, reference: "174090" }  # Rolls, hamburger or hot dog, whole wheat
+  kcal: 269
+  protein: 12.38
+  carbs: 44.93
+  fat: 4.38
+
+- id: tomate
+  name: Tomate
+  source: { database: BEDCA, reference: "2421" }   # 78,5 kJ
+  kcal: 19
+  protein: 0.9
+  carbs: 4.6        # BEDCA: 3,5 disp. + 1,1 fibra
+  fat: 0.1
+
+- id: lechuga
+  name: Lechuga
+  source: { database: BEDCA, reference: "2399" }   # 65,125 kJ
+  kcal: 16
+  protein: 1.125
+  carbs: 2.9        # BEDCA: 1,4 disp. + 1,5 fibra
+  fat: 0.6
+
+- id: yogur-desnatado-natural
+  name: Yogur, desnatado, sabor natural
+  source: { database: BEDCA, reference: "2530" }   # 192,04 kJ
+  kcal: 46
+  protein: 4.3
+  carbs: 6.3        # BEDCA: 6,3 disp. + 0 fibra
+  fat: 0.32
+
+- id: mostaza
+  name: Mostaza
+  source: { database: BEDCA, reference: "2600" }   # 555,3 kJ
+  kcal: 133
+  protein: 5.9
+  carbs: 6.3        # BEDCA: 5 disp. + 1,3 fibra
+  fat: 10
+
+# --- Pollo teriyaki ---
+# Reutiliza: salsa-de-soja-baja-en-sal. El vinagre de arroz va "al gusto" (sin alimento).
+
+- id: ajo
+  name: Ajo
+  source: { database: BEDCA, reference: "2361" }   # 488,547 kJ
+  kcal: 117
+  protein: 3.9375
+  carbs: 25.5       # BEDCA: 24,3 disp. + 1,2 fibra
+  fat: 0.23
+
+- id: arroz-integral
+  name: Arroz integral, crudo
+  source: { database: BEDCA, reference: "904" }    # 1607,11 kJ
+  kcal: 386
+  protein: 7.5
+  carbs: 84.3       # BEDCA: 81,3 disp. + 3 fibra
+  fat: 2.63529
+
+- id: almidon-de-maiz
+  name: Almidón de maíz (maicena)
+  source: { database: BEDCA, reference: "1012" }   # 1558,37 kJ
+  kcal: 374
+  protein: 0.26
+  carbs: 92.2       # BEDCA: 91,3 disp. + 0,9 fibra
+  fat: 0
+
+- id: agua
+  name: Agua de la red
+  source: { database: BEDCA, reference: "2425" }   # 0 kJ
+  kcal: 0
+  protein: 0
+  carbs: 0          # BEDCA: 0 disp. + 0 fibra
+  fat: 0
+
+- id: contramuslo-de-pollo
+  name: Contramuslo de pollo, sin piel, crudo
+  source: { database: USDA, reference: "173627" }  # Chicken, broilers or fryers, dark meat, thigh, meat only, raw
+  kcal: 121
+  protein: 19.66
+  carbs: 0
+  fat: 4.12
+
+# BEDCA 1177 "Brócoli" no pasa la comprobación de kcal: por decisión del usuario, se usa USDA.
+- id: brocoli
+  name: Brócoli, crudo
+  source: { database: USDA, reference: "170379" }  # Broccoli, raw
+  kcal: 34
+  protein: 2.82
+  carbs: 6.64
+  fat: 0.37
+
+# BEDCA 2606 "Jengibre" no tiene dato de fibra: por decisión del usuario, se usa USDA.
+- id: jengibre
+  name: Jengibre fresco, crudo
+  source: { database: USDA, reference: "169231" }  # Ginger root, raw
+  kcal: 80
+  protein: 1.82
+  carbs: 17.77
+  fat: 0.75
+
+# BEDCA 1127 "Sésamo" no está tostado: se usa USDA en la forma de la receta.
+- id: sesamo-tostado
+  name: Sésamo tostado
+  source: { database: USDA, reference: "170151" }  # Seeds, sesame seeds, whole, roasted and toasted
+  kcal: 565
+  protein: 16.96
+  carbs: 25.74
+  fat: 48
+
+# BEDCA 2544 "Aceite de oliva virgen extra" no tiene dato de proteína y USDA 748608
+# (Foundation, "Oil, olive, extra virgin") no trae energía ni macros: por decisión del
+# usuario, se usa la entrada genérica de aceite de oliva de USDA.
+- id: aceite-de-oliva
+  name: Aceite de oliva
+  source: { database: USDA, reference: "171413" }  # Oil, olive, salad or cooking
+  kcal: 884
+  protein: 0
+  carbs: 0
+  fat: 100

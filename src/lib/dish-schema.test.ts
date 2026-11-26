@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publishedDishSchema } from './dish-schema';
+import { draftIngredientGroupSchema, draftIngredientSchema, ingredientSchema, publishedDishSchema } from './dish-schema';
 
 /** A valid published dish. */
 function validDish(): Record<string, unknown> {
@@ -457,5 +457,106 @@ describe('publishedDishSchema — no default English messages reachable (RNF-1)'
     const found = messages(withField(field, value));
     expect(found.length).toBeGreaterThan(0);
     for (const message of found) expect(message).not.toMatch(english);
+  });
+});
+
+describe('ingredient food (spec 002, RF-8)', () => {
+  it.each([
+    ['an id', 'salmon-crudo'],
+    ['an empty text', ''],
+    ['only spaces', '   '],
+    ['a number', 123],
+    ['a list', [1]],
+    ['an object', { id: 'salmon-crudo' }],
+    ['a boolean', true],
+    ['null', null],
+  ])('accepts food given as %s and keeps it as written', (_label, food) => {
+    const result = publishedDishSchema.safeParse(withIngredients([{ name: 'Salmón', grams: 220, food }]));
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.ingredients).toEqual([{ name: 'Salmón', grams: 220, food }]);
+  });
+
+  it('accepts food in an ingredient "al gusto" and inside a group', () => {
+    expect(
+      ingredientIssues([
+        { title: 'Base', items: [{ name: 'Salmón', grams: 220, food: 'salmon-crudo' }, { name: 'Sal', toTaste: true, food: 'sal' }] },
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe('unknown keys in an ingredient of a published dish (spec 002, RF-11, RF-12)', () => {
+  it('reports an unknown key with its own path and a Spanish message', () => {
+    expect(ingredientIssues([{ name: 'Salmón', grams: 220, fod: 'salmon-crudo' }])).toEqual([
+      { field: 'ingredients.0.fod', message: 'clave desconocida "fod"' },
+    ]);
+  });
+
+  it('reports the unknown key and the missing grams when the grams are under a misspelled key', () => {
+    expect(ingredientIssues([{ name: 'Huevo', gram: 60 }])).toEqual([
+      { field: 'ingredients.0.grams', message: 'debe tener gramos mayores que 0 o ser "al gusto"' },
+      { field: 'ingredients.0.gram', message: 'clave desconocida "gram"' },
+    ]);
+  });
+
+  it('reports one error per unknown key, together with the other errors of the ingredient', () => {
+    expect(ingredientFields([{ name: '', grams: 0, nota: 'x', comida: 'y' }])).toEqual([
+      'ingredients.0.name',
+      'ingredients.0.grams',
+      'ingredients.0.nota',
+      'ingredients.0.comida',
+    ]);
+  });
+
+  it('reports an unknown key of an ingredient inside a group', () => {
+    expect(
+      ingredientIssues([{ title: 'Salsa', items: [{ name: 'Soja', grams: 15 }, { name: 'Miel', grams: 10, grasm: 3 }] }]),
+    ).toEqual([{ field: 'ingredients.0.items.1.grasm', message: 'clave desconocida "grasm"' }]);
+  });
+
+  it('names keys that also exist on every object (e.g. "constructor") as unknown', () => {
+    expect(ingredientFields([{ name: 'Huevo', grams: 60, constructor: 1, toString: 'x' }])).toEqual([
+      'ingredients.0.constructor',
+      'ingredients.0.toString',
+    ]);
+  });
+
+  it('accepts every valid key at once', () => {
+    expect(ingredientIssues([{ name: 'Huevo', grams: 60, note: '1 grande', food: 'huevo' }])).toEqual([]);
+  });
+
+  it('does not report unknown keys at dish level (out of scope)', () => {
+    expect(failingFields({ ...validDish(), calorias: 300 })).toEqual([]);
+  });
+});
+
+describe('draft ingredient schemas ignore unknown keys (spec 002, RF-28)', () => {
+  it('accepts an unknown key in a draft ingredient and leaves it out of the result', () => {
+    const result = draftIngredientSchema.safeParse({ name: 'Huevo', grams: 60, fod: 'huevo', food: 'huevo' });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data).toEqual({ name: 'Huevo', grams: 60, food: 'huevo' });
+    expect(result.data).not.toHaveProperty('fod');
+  });
+
+  it('still applies the other ingredient rules to a draft ingredient', () => {
+    expect(draftIngredientSchema.safeParse({ name: 'Huevo', gram: 60 }).success).toBe(false);
+  });
+
+  it('accepts a draft group whose ingredients have unknown keys', () => {
+    const result = draftIngredientGroupSchema.safeParse({ title: 'Base', items: [{ name: 'Huevo', grams: 60, peso: 1 }] });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data).toEqual({ title: 'Base', items: [{ name: 'Huevo', grams: 60 }] });
+  });
+
+  it('the published ingredient schema rejects the same ingredient and keeps only known keys when valid', () => {
+    expect(ingredientSchema.safeParse({ name: 'Huevo', grams: 60, fod: 'huevo' }).success).toBe(false);
+    expect(ingredientSchema.safeParse({ name: 'Huevo', grams: 60, food: 'huevo' }).data).toEqual({
+      name: 'Huevo',
+      grams: 60,
+      food: 'huevo',
+    });
   });
 });

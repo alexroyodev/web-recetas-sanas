@@ -7,6 +7,7 @@
  * `path` (array of keys/indexes) and a `message`. Custom messages use the v4 `error` param.
  */
 import { z } from 'astro/zod';
+import type { NutritionView } from './nutrition';
 import { normalizeText } from './text';
 
 export const DIFFICULTIES = ['fácil', 'media', 'difícil'] as const;
@@ -26,7 +27,7 @@ function requiredMessage(invalid: string) {
 }
 
 /** Required text: trimmed; empty or whitespace-only counts as missing (RF-5, RF-22). */
-function requiredText() {
+export function requiredText() {
   return z.preprocess(
     normalizeText,
     z.string({ error: 'es obligatorio y no puede estar vacío' }),
@@ -67,78 +68,138 @@ function isObjectPayload(payload: { value: unknown }): boolean {
   return typeof payload.value === 'object' && payload.value !== null && !Array.isArray(payload.value);
 }
 
+/** Keys of an ingredient (spec 002, RF-11): any other key is unknown. */
+export const INGREDIENT_KEYS = ['name', 'grams', 'toTaste', 'note', 'food'] as const;
+
+/**
+ * A valid ingredient. `food` is kept as written: the schema does not read it, because only
+ * the nutrition table can tell whether it names an existing food (spec 002, RF-8–RF-10).
+ */
+export type Ingredient = {
+  name: string;
+  grams?: number;
+  toTaste?: true;
+  note?: string;
+  food?: unknown;
+};
+
+/**
+ * What to do with a key that is not one of `INGREDIENT_KEYS`: a published dish rejects it
+ * (spec 002, RF-11); a draft ignores it (spec 002, RF-28). Either way it is left out of the result.
+ */
+type UnknownKeys = 'reject' | 'ignore';
+
 /**
  * One ingredient (RF-6, RF-7, RF-22): a name, and either grams in raw weight (> 0, decimals
- * allowed) or `toTaste: true` ("al gusto"), never both and never neither. Optional note.
+ * allowed) or `toTaste: true` ("al gusto"), never both and never neither. Optional note and
+ * optional food of the nutrition table (spec 002, RF-8).
+ *
+ * `z.looseObject` lets unknown keys reach the refinement, which reports one issue per key
+ * with its own path (`z.strictObject` gives a single English issue without that path).
  */
-export const ingredientSchema = z
-  .object(
-    {
-      name: requiredText(),
-      grams: z
-        .number({ error: 'debe ser un número mayor que 0' })
-        .positive({ error: 'debe ser un número mayor que 0' })
-        .optional(),
-      toTaste: z.literal(true, { error: 'solo admite el valor true ("al gusto")' }).optional(),
-      note: optionalText(),
-    },
-    { error: INGREDIENT_SHAPE_MESSAGE },
-  )
-  .superRefine(
-    (ingredient, ctx) => {
-      // Runs even when other fields already failed (RF-25): `grams` and `toTaste` may then
-      // hold their invalid input, so they are read as unknown.
-      const { grams, toTaste } = ingredient as { grams?: unknown; toTaste?: unknown };
-      if (toTaste === true && grams !== undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['grams'],
-          message: 'un ingrediente "al gusto" no puede tener gramos',
-          input: grams,
-        });
-      } else if (toTaste !== true && grams === undefined) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['grams'],
-          message: 'debe tener gramos mayores que 0 o ser "al gusto"',
-          input: grams,
-        });
+function makeIngredientSchema(opts: { unknownKeys: UnknownKeys }) {
+  return z
+    .looseObject(
+      {
+        name: requiredText(),
+        grams: z
+          .number({ error: 'debe ser un número mayor que 0' })
+          .positive({ error: 'debe ser un número mayor que 0' })
+          .optional(),
+        toTaste: z.literal(true, { error: 'solo admite el valor true ("al gusto")' }).optional(),
+        note: optionalText(),
+        food: z.unknown().optional(),
+      },
+      { error: INGREDIENT_SHAPE_MESSAGE },
+    )
+    .superRefine(
+      (ingredient, ctx) => {
+        // Runs even when other fields already failed (RF-25): `grams` and `toTaste` may then
+        // hold their invalid input, so they are read as unknown.
+        const { grams, toTaste } = ingredient as { grams?: unknown; toTaste?: unknown };
+        if (toTaste === true && grams !== undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['grams'],
+            message: 'un ingrediente "al gusto" no puede tener gramos',
+            input: grams,
+          });
+        } else if (toTaste !== true && grams === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['grams'],
+            message: 'debe tener gramos mayores que 0 o ser "al gusto"',
+            input: grams,
+          });
+        }
+        if (opts.unknownKeys === 'ignore') return;
+        for (const key of Object.keys(ingredient)) {
+          if (!(INGREDIENT_KEYS as readonly string[]).includes(key)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [key],
+              message: `clave desconocida "${key}"`,
+              input: (ingredient as Record<string, unknown>)[key],
+            });
+          }
+        }
+      },
+      { when: isObjectPayload },
+    )
+    .transform((ingredient): Ingredient => {
+      const known: Record<string, unknown> = {};
+      for (const key of INGREDIENT_KEYS) {
+        if (Object.hasOwn(ingredient, key) && ingredient[key] !== undefined) known[key] = ingredient[key];
       }
-    },
-    { when: isObjectPayload },
-  );
+      return known as Ingredient;
+    });
+}
+
+/** Ingredient of a published dish: unknown keys are errors (spec 002, RF-11). */
+export const ingredientSchema = makeIngredientSchema({ unknownKeys: 'reject' });
+
+/** Ingredient of a draft: unknown keys are ignored (spec 002, RF-28). */
+export const draftIngredientSchema = makeIngredientSchema({ unknownKeys: 'ignore' });
 
 /**
  * A group of ingredients with a title (RF-10, RF-22). The "no ingredients" message names
  * the group by its title so the author can find it.
  */
-export const ingredientGroupSchema = z
-  .object(
-    {
-      title: requiredText(),
-      items: z
-        .array(ingredientSchema, { error: 'debe ser una lista de ingredientes' })
-        .optional(),
-    },
-    { error: GROUP_SHAPE_MESSAGE },
-  )
-  .superRefine(
-    (group, ctx) => {
-      // Runs even when the title failed (RF-25); then the group is not named.
-      const { title, items } = group as { title?: unknown; items?: unknown };
-      if (items === undefined || (Array.isArray(items) && items.length === 0)) {
-        const name = typeof title === 'string' && title !== '' ? ` "${title}"` : '';
-        ctx.addIssue({
-          code: 'custom',
-          path: ['items'],
-          message: `el grupo${name} debe tener al menos 1 ingrediente`,
-          input: items,
-        });
-      }
-    },
-    { when: isObjectPayload },
-  )
-  .transform((group) => ({ title: group.title, items: group.items! }));
+function makeIngredientGroupSchema(ingredient: typeof ingredientSchema) {
+  return z
+    .object(
+      {
+        title: requiredText(),
+        items: z
+          .array(ingredient, { error: 'debe ser una lista de ingredientes' })
+          .optional(),
+      },
+      { error: GROUP_SHAPE_MESSAGE },
+    )
+    .superRefine(
+      (group, ctx) => {
+        // Runs even when the title failed (RF-25); then the group is not named.
+        const { title, items } = group as { title?: unknown; items?: unknown };
+        if (items === undefined || (Array.isArray(items) && items.length === 0)) {
+          const name = typeof title === 'string' && title !== '' ? ` "${title}"` : '';
+          ctx.addIssue({
+            code: 'custom',
+            path: ['items'],
+            message: `el grupo${name} debe tener al menos 1 ingrediente`,
+            input: items,
+          });
+        }
+      },
+      { when: isObjectPayload },
+    )
+    .transform((group) => ({ title: group.title, items: group.items! }));
+}
+
+/** Group of a published dish. */
+export const ingredientGroupSchema = makeIngredientGroupSchema(ingredientSchema);
+
+/** Group of a draft: its ingredients ignore unknown keys (spec 002, RF-28). */
+export const draftIngredientGroupSchema = makeIngredientGroupSchema(draftIngredientSchema);
 
 /** An entry written as a group: an object with `items` or `title` (an ingredient has neither). */
 export function looksLikeGroup(entry: unknown): boolean {
@@ -226,8 +287,10 @@ export const publishedDishSchema = z.object(dishFieldSchemas, {
 });
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
-export type Ingredient = z.output<typeof ingredientSchema>;
 export type IngredientGroup = z.output<typeof ingredientGroupSchema>;
 
-/** A valid published dish; `id` is the file name of its YAML (plan, decision 9). */
-export type Dish = z.output<typeof publishedDishSchema> & { id: string };
+/**
+ * A valid published dish; `id` is the file name of its YAML (plan, decision 9). `nutrition`
+ * holds its macros per serving (spec 002, RF-14–RF-24).
+ */
+export type Dish = z.output<typeof publishedDishSchema> & { id: string; nutrition: NutritionView };

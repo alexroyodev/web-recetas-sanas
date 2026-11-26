@@ -7,16 +7,16 @@ totalMinutes: 25
 difficulty: fácil
 servings: 2
 ingredients:
-  - { name: Salmón fresco sin piel, grams: 220, note: "apto para consumo en crudo, congelado previamente" }
-  - { name: Arroz para sushi, grams: 120 }
-  - { name: Aguacate, grams: 100, note: medio aguacate }
-  - { name: Pepino, grams: 120 }
-  - { name: Edamame desgranado, grams: 80 }
-  - { name: Zanahoria, grams: 80 }
-  - { name: Salsa de soja baja en sal, grams: 12.5 }
-  - { name: Aceite de sésamo, grams: 7.25 }
-  - { name: Zumo de lima, grams: 10 }
-  - { name: Cebolleta, grams: 20 }
+  - { name: Salmón fresco sin piel, grams: 220, note: "apto para consumo en crudo, congelado previamente", food: salmon }
+  - { name: Arroz para sushi, grams: 120, food: arroz }
+  - { name: Aguacate, grams: 100, note: medio aguacate, food: aguacate }
+  - { name: Pepino, grams: 120, food: pepino }
+  - { name: Edamame desgranado, grams: 80, food: edamame }
+  - { name: Zanahoria, grams: 80, food: zanahoria }
+  - { name: Salsa de soja baja en sal, grams: 12.5, food: salsa-de-soja-baja-en-sal }
+  - { name: Aceite de sésamo, grams: 7.25, food: aceite-de-sesamo }
+  - { name: Zumo de lima, grams: 10, food: zumo-de-lima-envasado }
+  - { name: Cebolleta, grams: 20, food: cebolleta }
   - { name: Sésamo negro, toTaste: true }
   - { name: Sal, toTaste: true, note: 1 pizca }
 steps:

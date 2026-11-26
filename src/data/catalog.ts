@@ -1,23 +1,25 @@
 /**
  * Bridge between Astro and the pure catalog logic (plan, section 5). Not pure: it reads the
- * `dishes` collection and the photos in src/assets/dishes/. All the rules live in
+ * `dishes` and `nutrition` collections and the photos in src/assets/dishes/. All the rules live in
  * src/lib/catalog.ts; this file only wires them up.
  *
- * - Any error in a published dish throws ONE Error with every error (RF-22, RF-25): it makes
- *   `astro build` fail and shows Astro's error screen in `astro dev`.
+ * - Any error in the nutrition table or in a published dish throws ONE Error with every error
+ *   (spec 001 RF-22, RF-25; spec 002 RF-5, RF-12, RF-29): it makes `astro build` fail and
+ *   shows Astro's error screen in `astro dev`. Table errors count even with only drafts.
  * - Drafts are shown only in `astro dev` (RF-27, RF-28): `astro build` and `astro preview`
  *   are the published site.
  */
 import { getCollection } from 'astro:content';
 import type { ImageMetadata } from 'astro';
 import {
-  formatValidationErrors,
+  formatAllErrors,
   selectVisibleDishes,
   validateCatalog,
   type Catalog,
   type DraftDish,
 } from '../lib/catalog';
 import type { Dish } from '../lib/dish-schema';
+import { validateFoodTable } from '../lib/nutrition-table';
 
 /** Photos of the dishes, keyed by file name (e.g. "pollo-teriyaki.jpg"). */
 const photoModules = import.meta.glob<ImageMetadata>('/src/assets/dishes/*.{jpg,jpeg,png,webp}', {
@@ -33,13 +35,17 @@ const includeDrafts = import.meta.env.DEV;
 let catalogPromise: Promise<Catalog> | undefined;
 
 async function loadCatalog(): Promise<Catalog> {
+  // data/nutrition/foods.yaml: no entry = no file (RF-6); its data may be anything (RF-7).
+  const table = await getCollection('nutrition');
+  const foods = validateFoodTable(table[0]?.data, { exists: table.length > 0 });
   const entries = await getCollection('dishes');
   const catalog = validateCatalog(
     entries.map(({ id, data }) => ({ id, data })),
     new Set(photos.keys()),
+    foods,
   );
-  if (catalog.errors.length > 0) {
-    throw new Error(`Hay platos publicados con datos no válidos.\n${formatValidationErrors(catalog.errors)}`);
+  if (foods.errors.length > 0 || catalog.errors.length > 0) {
+    throw new Error(`Hay datos no válidos.\n${formatAllErrors(foods.errors, catalog.errors)}`);
   }
   return catalog;
 }

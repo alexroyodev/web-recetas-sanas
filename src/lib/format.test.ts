@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatGrams, formatIngredientLine } from './format';
+import { div, fromNumber } from './exact';
+import { formatExactDecimal, formatGrams, formatIngredientLine, formatKcal, formatMacroGrams } from './format';
 
 describe('formatGrams (RF-9)', () => {
   it('shows whole grams without decimals', () => {
@@ -60,5 +61,76 @@ describe('formatIngredientLine (RF-8)', () => {
 
   it('formats decimal grams with RF-9 rules', () => {
     expect(formatIngredientLine({ name: 'Aceite de oliva', grams: 12.5 })).toBe('Aceite de oliva — 12,5 g');
+  });
+});
+
+describe('formatMacroGrams (RF-20, RF-21)', () => {
+  it('rounds the exact value half up to one decimal (22,45 → "22,5 g")', () => {
+    expect(formatMacroGrams(fromNumber(22.45))).toBe('22,5 g');
+    expect(formatMacroGrams(fromNumber(12.25))).toBe('12,3 g');
+  });
+
+  it('drops ",0" (30 → "30 g")', () => {
+    expect(formatMacroGrams(fromNumber(30))).toBe('30 g');
+    expect(formatMacroGrams(fromNumber(9.96))).toBe('10 g');
+  });
+
+  it('shows tiny values as "0 g" (0,04 → "0 g")', () => {
+    expect(formatMacroGrams(fromNumber(0.04))).toBe('0 g');
+    expect(formatMacroGrams(fromNumber(0))).toBe('0 g');
+    expect(formatMacroGrams(fromNumber(1e-7))).toBe('0 g');
+  });
+
+  it('rounds values without a finite decimal (100/3 → "33,3 g")', () => {
+    expect(formatMacroGrams(div(fromNumber(100), fromNumber(3)))).toBe('33,3 g');
+    expect(formatMacroGrams(div(fromNumber(200), fromNumber(3)))).toBe('66,7 g');
+  });
+
+  it('gives the same text as formatGrams for written decimals', () => {
+    for (const value of [60, 12.5, 7.25, 0.05, 1.45, 2.675, 99.95, 7.24]) {
+      expect(formatMacroGrams(fromNumber(value))).toBe(formatGrams(value));
+    }
+  });
+});
+
+describe('formatKcal (RF-20, RF-21)', () => {
+  it('rounds half up to an integer without unit', () => {
+    expect(formatKcal(fromNumber(411.5))).toBe('412');
+    expect(formatKcal(fromNumber(411.49))).toBe('411');
+  });
+
+  it('shows values below 0,5 as "0"', () => {
+    expect(formatKcal(fromNumber(0.4))).toBe('0');
+    expect(formatKcal(fromNumber(0))).toBe('0');
+  });
+
+  it('rounds values without a finite decimal (100/3 → "33")', () => {
+    expect(formatKcal(div(fromNumber(100), fromNumber(3)))).toBe('33');
+  });
+});
+
+describe('formatExactDecimal (messages)', () => {
+  it('uses a decimal comma and no trailing zeros', () => {
+    expect(formatExactDecimal(fromNumber(60.5))).toBe('60,5');
+    expect(formatExactDecimal(fromNumber(60))).toBe('60');
+    expect(formatExactDecimal(fromNumber(0.25))).toBe('0,25');
+  });
+
+  it('rounds half up to at most maxDecimals (2 by default)', () => {
+    expect(formatExactDecimal(div(fromNumber(100), fromNumber(3)))).toBe('33,33');
+    expect(formatExactDecimal(fromNumber(0.125))).toBe('0,13');
+    expect(formatExactDecimal(fromNumber(0.125), 1)).toBe('0,1');
+    expect(formatExactDecimal(fromNumber(9.999))).toBe('10');
+    expect(formatExactDecimal(fromNumber(7.25), 0)).toBe('7');
+  });
+
+  it('keeps the sign of negative values', () => {
+    expect(formatExactDecimal(fromNumber(-10.5))).toBe('-10,5');
+    expect(formatExactDecimal(fromNumber(-0.001))).toBe('0');
+  });
+
+  it('never uses exponent notation', () => {
+    expect(formatExactDecimal(fromNumber(1.5e21))).toBe('1500000000000000000000');
+    expect(formatExactDecimal(fromNumber(1e-7))).toBe('0');
   });
 });

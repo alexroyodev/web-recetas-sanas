@@ -5,12 +5,14 @@
  * recipe is shown exactly as written: "Para N raciones" and quantities are never recalculated
  * (RF-15). Paths come from the visible dishes only, so drafts get a page in `astro dev`
  * (with the "Borrador" label, RF-28) and none in the published site (RF-27); their missing or
- * invalid fields are simply not rendered (RF-29).
+ * invalid fields are simply not rendered (RF-29). Between ingredients and steps, the
+ * "Macros por ración" block (spec 002, RF-19), also for drafts (RF-25, RF-26).
  */
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import DishPhoto from '../../components/DishPhoto.astro';
 import DraftBadge from '../../components/DraftBadge.astro';
 import IngredientList from '../../components/IngredientList.astro';
+import MacrosPanel from '../../components/MacrosPanel.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getVisibleDishes } from '../../data/catalog';
 
@@ -24,6 +26,8 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { dish } = Astro.props;
 const isDraft = 'isDraft' in dish;
 const name = dish.name ?? '(Sin nombre)';
+// Ingredients and the "Macros por ración" block share the left column on desktop (spec 002, RF-19).
+const hasLeftColumn = dish.ingredients !== undefined || dish.nutrition.kind !== 'hidden';
 const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined || dish.servings !== undefined;
 ---
 
@@ -60,13 +64,18 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		</header>
 
 		{
-			(dish.ingredients || dish.steps) && (
+			(hasLeftColumn || dish.steps) && (
 				<div class="recipe">
-					{dish.ingredients && (
-						<section class="panel" aria-labelledby="ingredientes">
-							<h2 id="ingredientes">Ingredientes</h2>
-							<IngredientList ingredients={dish.ingredients} />
-						</section>
+					{hasLeftColumn && (
+						<div class="column">
+							{dish.ingredients && (
+								<section class="panel" aria-labelledby="ingredientes">
+									<h2 id="ingredientes">Ingredientes</h2>
+									<IngredientList ingredients={dish.ingredients} />
+								</section>
+							)}
+							<MacrosPanel nutrition={dish.nutrition} class="panel" />
+						</div>
 					)}
 					{dish.steps && (
 						<section class="panel" aria-labelledby="pasos">
@@ -150,12 +159,15 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		background: var(--color-chip);
 	}
 
-	.recipe {
+	.recipe,
+	.column {
 		display: grid;
 		gap: 1.25rem;
+		min-width: 0;
 	}
 
-	.panel {
+	/* Also styles the MacrosPanel section, which receives class="panel". */
+	.recipe :global(.panel) {
 		min-width: 0;
 		padding: 1.25rem 1rem;
 		border: 1px solid var(--color-border);
@@ -163,7 +175,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		background: var(--color-surface);
 	}
 
-	h2 {
+	.recipe :global(.panel > h2) {
 		margin: 0 0 0.75rem;
 		font-family: var(--font-heading);
 		font-size: 1.5rem;
@@ -184,7 +196,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 	}
 
 	@media (min-width: 40rem) {
-		.panel {
+		.recipe :global(.panel) {
 			padding: 1.5rem;
 		}
 	}

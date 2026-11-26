@@ -1,9 +1,10 @@
 /**
- * Pure display formatting for ingredient quantities (RF-8, RF-9).
+ * Pure display formatting for ingredient quantities (001: RF-8, RF-9) and macros (002: RF-20, RF-21).
  * No DOM, network or file access. Rounding only affects display, never the stored data.
  */
 
 import type { Ingredient } from './dish-schema';
+import { abs, roundHalfUp, type Exact } from './exact';
 
 /** Shortest plain decimal text of a non-negative number, never in exponent notation. */
 function toPlainDecimal(value: number): string {
@@ -26,6 +27,34 @@ export function formatGrams(grams: number): string {
   const whole = Math.floor(tenths / 10);
   const tenth = tenths % 10;
   return tenth === 0 ? `${whole} g` : `${whole},${tenth} g`;
+}
+
+/**
+ * Exact value rounded half up to at most `maxDecimals` decimals, with a decimal comma
+ * and without trailing zeros (60,5 → "60,5"; 100/3 → "33,33"). Negative values keep
+ * their sign unless they round to 0. Never uses exponent notation.
+ */
+export function formatExactDecimal(x: Exact, maxDecimals = 2): string {
+  const negative = x.num < 0n;
+  const scaled = roundHalfUp(abs(x), maxDecimals);
+  const scale = 10n ** BigInt(maxDecimals);
+  const whole = scaled / scale;
+  const decimals = maxDecimals > 0 ? (scaled % scale).toString().padStart(maxDecimals, '0').replace(/0+$/, '') : '';
+  const sign = negative && scaled !== 0n ? '-' : '';
+  return decimals ? `${sign}${whole},${decimals}` : `${sign}${whole}`;
+}
+
+/**
+ * Macro grams (RF-21): same text as `formatGrams` (spec 001, RF-9), but rounding the
+ * exact value (22,45 → "22,5 g"; 30 → "30 g"; 0,04 → "0 g"; 100/3 → "33,3 g").
+ */
+export function formatMacroGrams(x: Exact): string {
+  return `${formatExactDecimal(x, 1)} g`;
+}
+
+/** Kcal (RF-21): the exact value rounded half up to an integer, without unit (411,5 → "412"). */
+export function formatKcal(x: Exact): string {
+  return roundHalfUp(x, 0).toString();
 }
 
 /**

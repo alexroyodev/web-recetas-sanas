@@ -24,4 +24,18 @@ const dishes = defineCollection({
   schema: z.unknown(),
 });
 
-export const collections = { dishes };
+// Spec 002: the nutrition table, a single list in data/nutrition/foods.yaml (plan, section 5).
+// Also LAX (`z.unknown()`): `validateFoodTable` (src/lib/nutrition-table.ts) checks it so its
+// errors are reported, in Spanish, together with the dish errors (RF-12). No entry = the file
+// does not exist (RF-6); an empty file arrives as `undefined` = empty table (RF-6); a broken
+// YAML is stopped by Astro itself with its own message (RF-7, accepted by the user).
+const nutrition = defineCollection({
+  loader: glob({
+    pattern: 'foods.yaml',
+    base: './data/nutrition',
+    generateId: () => 'foods',
+  }),
+  schema: z.unknown(),
+});
+
+export const collections = { dishes, nutrition };

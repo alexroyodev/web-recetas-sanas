@@ -1,8 +1,42 @@
 /**
  * Dish fixtures for the catalog tests (RF-22–RF-31). Only tests import this file:
  * invalid dishes must never live in `src/content/` because they would break the site.
+ *
+ * The foods below are TEST data (spec 002): made-up values that only need to pass the table
+ * checks; they are never real nutrition data and never reach `data/nutrition/`.
  */
 import type { RawDishEntry } from './catalog';
+import { validateFoodTable, type FoodTable } from './nutrition-table';
+
+/** Raw nutrition table for the tests, as the YAML would give it; each call returns a fresh copy. */
+export function foodData(): Record<string, unknown>[] {
+  const food = (id: string, name: string, kcal: number, protein: number, carbs: number, fat: number) => ({
+    id,
+    name,
+    source: { database: 'USDA', reference: `TEST-${id}` },
+    kcal,
+    protein,
+    carbs,
+    fat,
+  });
+  return [
+    food('pollo-contramuslo', 'Contramuslo de pollo, crudo', 120, 20, 0, 4.4),
+    food('huevo', 'Huevo, crudo', 140, 12.5, 0.7, 10),
+    food('cebolla', 'Cebolla, cruda', 40, 1, 9, 0.1),
+    food('yogur', 'Yogur natural', 60, 4, 5, 2.5),
+    food('arroz', 'Arroz, crudo', 350, 7, 78, 0.6),
+    food('salmon-crudo', 'Salmón, crudo', 180, 20, 0, 11),
+    food('soja', 'Salsa de soja', 60, 8, 6, 0),
+    food('miel', 'Miel', 320, 0.3, 80, 0),
+    food('sal', 'Sal', 0, 0, 0, 0),
+  ];
+}
+
+/** The test table already validated: `index` to calculate and `linkIndex` to link ingredients. */
+export const foodIndex: FoodTable = validateFoodTable(foodData(), { exists: true });
+
+/** No nutrition table (it does not exist, RF-6). */
+export const NO_FOODS: FoodTable = validateFoodTable(undefined, { exists: false });
 
 /** Data of a valid published dish; each call returns a fresh copy. */
 export function validDishData(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -13,7 +47,7 @@ export function validDishData(overrides: Record<string, unknown> = {}): Record<s
     difficulty: 'fácil',
     servings: 2,
     ingredients: [
-      { name: 'Contramuslo de pollo', grams: 300 },
+      { name: 'Contramuslo de pollo', grams: 300, food: 'pollo-contramuslo' },
       { name: 'Sal', toTaste: true },
     ],
     steps: ['Corta el pollo en dados.', 'Saltea a fuego fuerte.'],
@@ -40,9 +74,9 @@ export function invalidEntryWithName(): RawDishEntry {
       servings: 13,
       steps: ['Bate los huevos.', '   '],
       ingredients: [
-        { title: 'Base', items: [{ name: 'Huevo', grams: 60 }] },
-        { items: [{ name: 'Cebolla', grams: 80 }] },
-        { title: 'Salsa', items: [{ name: 'Yogur', grams: 0 }] },
+        { title: 'Base', items: [{ name: 'Huevo', grams: 60, food: 'huevo' }] },
+        { items: [{ name: 'Cebolla', grams: 80, food: 'cebolla' }] },
+        { title: 'Salsa', items: [{ name: 'Yogur', grams: 0, food: 'yogur' }] },
       ],
     }),
   );
