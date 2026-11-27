@@ -1,6 +1,6 @@
 # Spec 002 — Macros por ración
 
-Estado: aprobada
+Estado: implementada
 
 ## Contexto y objetivo
 La ficha de cada plato (spec 001) muestra ingredientes en gramos, pasos y raciones, pero no dice qué aporta el plato. Esta spec añade los valores nutricionales por ración (kcal, proteínas, hidratos de carbono y grasas), calculados a partir de los ingredientes y de una tabla nutricional propia del proyecto en la que cada alimento cita su fuente (BEDCA o USDA). El objetivo es que el visitante sepa qué come al cocinar un plato, con cifras reproducibles y honestas: son estimaciones, nunca valores inventados ni puestos "a ojo" (constitución, principio 5).

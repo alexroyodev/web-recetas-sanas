@@ -15,9 +15,11 @@ import {
   type Ingredient,
   type IngredientGroup,
 } from './dish-schema';
+import type { LegalIssue } from './legal';
 import { buildNutrition } from './nutrition';
 import { resolveFoodRef, type FoodTable, type FoodValidationError } from './nutrition-table';
 import { compareDishNames, nameKey, normalizeText } from './text';
+import { draftVideos, validateVideos } from './videos';
 
 /**
  * The nutrition table as the catalog needs it (spec 002): `linkIndex` to check the food of
@@ -45,7 +47,7 @@ export type ValidationError = {
 
 /**
  * The fields of a draft as shown in the local development view (RF-28–RF-30): only its valid
- * fields; a missing or invalid field is simply absent.
+ * fields; a missing or invalid field is simply absent (also `videos` when no valid video is left).
  */
 export type DraftFields = { id: string; isDraft: true } & Partial<Omit<Dish, 'id' | 'draft' | 'nutrition'>>;
 
@@ -70,6 +72,7 @@ const FIELD_LABELS: Record<string, string> = {
   ingredients: 'ingredientes',
   steps: 'pasos',
   draft: 'borrador',
+  videos: 'vídeos',
 };
 
 const INGREDIENT_LABELS: Record<string, string> = {
@@ -78,6 +81,13 @@ const INGREDIENT_LABELS: Record<string, string> = {
   toTaste: 'al gusto',
   note: 'nota',
   food: 'alimento',
+};
+
+/** Fields of a creator video (spec 003, RF-14); an unknown key is shown as written. */
+const VIDEO_LABELS: Record<string, string> = {
+  url: 'dirección',
+  creator: 'creador',
+  profile: 'perfil',
 };
 
 const GROUP_LABELS: Record<string, string> = {
@@ -140,6 +150,8 @@ function describeField(path: Path, data: unknown): string {
   if (key === undefined) return 'plato';
   if (index === undefined) return FIELD_LABELS[String(key)] ?? String(key);
   if (key === 'steps') return `paso ${position(index)}`;
+  // "vídeo 2: dirección" (spec 003, RF-14).
+  if (key === 'videos') return withSubfield(`vídeo ${position(index)}`, rest[0], VIDEO_LABELS);
   if (key !== 'ingredients') return [FIELD_LABELS[String(key)] ?? String(key), ...path.slice(1).map(String)].join('.');
 
   const entries = asRecord(data).ingredients;
@@ -187,7 +199,8 @@ function linkErrors(ingredients: unknown, foods: CatalogFoods): { path: Path; me
 
 /**
  * Validates the published dishes (RF-22–RF-25): strict schema, food links (spec 002, RF-9,
- * RF-10), photo existence (RF-4) and repeated names among published dishes (RF-23). Errors
+ * RF-10), creator videos (spec 003, RF-14–RF-17; a valid dish keeps them in `videos`),
+ * photo existence (RF-4) and repeated names among published dishes (RF-23). Errors
  * come in dish order, every error of a dish together. Published dishes are sorted by name (RF-20).
  *
  * Entries with `draft: true` skip every check, including repeated names and food links, and go
@@ -236,10 +249,14 @@ export function validateCatalog(
       addError(['photo'], `la foto "${photo.data}" no existe en el proyecto`);
     }
 
+    // Creator videos (spec 003, RF-14–RF-17), checked apart from the schema (plan, decision 2).
+    const videos = validateVideos(data.videos);
+    for (const { path, message } of videos.issues) addError(path, message);
+
     candidates.push({
       index,
       name: dishName,
-      dish: result.success ? { id, ...result.data } : undefined,
+      dish: result.success ? { id, ...result.data, videos: videos.videos } : undefined,
     });
   });
 
@@ -320,6 +337,10 @@ function draftSteps(value: unknown): string[] | undefined {
   return steps.length > 0 ? steps : undefined;
 }
 
+function nonEmpty<T>(list: T[]): T[] | undefined {
+  return list.length > 0 ? list : undefined;
+}
+
 /**
  * Draft view (RF-29, RF-30): each field is checked on its own with the same rules as a
  * published dish (plan, decision 2). Missing or invalid fields are left out instead of
@@ -338,6 +359,8 @@ export function toDraftView(entry: RawDishEntry, availablePhotos: ReadonlySet<st
     photo: photo !== undefined && availablePhotos.has(photo) ? photo : undefined,
     ingredients: draftIngredients(data.ingredients),
     steps: draftSteps(data.steps),
+    // Spec 003, RF-18, RF-19: only the valid videos; none left counts as not given.
+    videos: nonEmpty(draftVideos(data.videos)),
   };
   // Absent rather than `undefined`, so the view only carries the fields that can be shown.
   const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
@@ -396,22 +419,43 @@ export function formatValidationErrors(errors: readonly ValidationError[]): stri
 }
 
 /**
- * Every error of the nutrition table and of the dishes in a single text (spec 002, RF-12).
- * Header `N errores: X en la tabla nutricional y Y en Z platos` (a part with no errors is
- * left out), then the table lines and then the dish lines, in the format of
- * `formatValidationErrors`. Empty text when there are no errors.
+ * `- <etiqueta>: <campo> — <mensaje>`, or `- <etiqueta> — <mensaje>` for an error of a whole
+ * text. Issues never carry the owner's name or email (spec 004, RF-15).
+ */
+function legalErrorLine({ label, field, message }: LegalIssue): string {
+  return field === '' ? `- ${label} — ${message}` : `- ${label}: ${field} — ${message}`;
+}
+
+/** "a", "a y b", "a, b y c". */
+function joinParts(parts: readonly string[]): string {
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`;
+}
+
+/**
+ * Every error of the legal information, the nutrition table and the dishes in a single text
+ * (spec 002, RF-12; spec 004, RF-12, RF-14). Header
+ * `N errores: W en la información legal, X en la tabla nutricional y Y en Z platos` (a part
+ * with no errors is left out), then the legal lines, the table lines and the dish lines, in
+ * the format of `formatValidationErrors`. Empty text when there are no errors.
  */
 export function formatAllErrors(
   foodErrors: readonly FoodValidationError[],
   dishErrors: readonly ValidationError[],
+  legalErrors: readonly LegalIssue[] = [],
 ): string {
-  const total = foodErrors.length + dishErrors.length;
+  const total = legalErrors.length + foodErrors.length + dishErrors.length;
   if (total === 0) return '';
   const dishCount = new Set(dishErrors.map((error) => error.dishId)).size;
   const parts = [
+    ...(legalErrors.length > 0 ? [`${legalErrors.length} en la información legal`] : []),
     ...(foodErrors.length > 0 ? [`${foodErrors.length} en la tabla nutricional`] : []),
     ...(dishErrors.length > 0 ? [`${dishErrors.length} en ${plural(dishCount, 'plato', 'platos')}`] : []),
   ];
-  const header = `${plural(total, 'error', 'errores')}: ${parts.join(' y ')}`;
-  return [header, ...foodErrors.map(foodErrorLine), ...dishErrors.map(dishErrorLine)].join('\n');
+  const header = `${plural(total, 'error', 'errores')}: ${joinParts(parts)}`;
+  return [
+    header,
+    ...legalErrors.map(legalErrorLine),
+    ...foodErrors.map(foodErrorLine),
+    ...dishErrors.map(dishErrorLine),
+  ].join('\n');
 }

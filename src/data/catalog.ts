@@ -1,15 +1,19 @@
 /**
  * Bridge between Astro and the pure catalog logic (plan, section 5). Not pure: it reads the
- * `dishes` and `nutrition` collections and the photos in src/assets/dishes/. All the rules live in
- * src/lib/catalog.ts; this file only wires them up.
+ * `dishes`, `nutrition` and `legal` collections, the photos in src/assets/dishes/ and the
+ * server-only variables of astro:env. All the rules live in src/lib/catalog.ts and
+ * src/lib/legal.ts; this file only wires them up.
  *
- * - Any error in the nutrition table or in a published dish throws ONE Error with every error
- *   (spec 001 RF-22, RF-25; spec 002 RF-5, RF-12, RF-29): it makes `astro build` fail and
- *   shows Astro's error screen in `astro dev`. Table errors count even with only drafts.
+ * - Any error in the nutrition table, in a published dish or in the legal information throws ONE
+ *   Error with every error (spec 001 RF-22, RF-25; spec 002 RF-5, RF-12, RF-29; spec 004 RF-12,
+ *   RF-14, RF-16, RF-18): it makes `astro build` fail and shows Astro's error screen in
+ *   `astro dev`. Table errors count even with only drafts. Legal drafts and a missing owner only
+ *   block `astro build` without the local verification mode (ALLOW_DRAFT_LEGAL=1).
  * - Drafts are shown only in `astro dev` (RF-27, RF-28): `astro build` and `astro preview`
  *   are the published site.
  */
-import { getCollection } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { ALLOW_DRAFT_LEGAL, LEGAL_OWNER_EMAIL, LEGAL_OWNER_NAME, VERCEL } from 'astro:env/server';
 import type { ImageMetadata } from 'astro';
 import {
   formatAllErrors,
@@ -19,6 +23,15 @@ import {
   type DraftDish,
 } from '../lib/catalog';
 import type { Dish } from '../lib/dish-schema';
+import {
+  isVerificationMode,
+  legalBuildIssues,
+  validateLegalTexts,
+  validateOwner,
+  type LegalId,
+  type LegalText,
+  type Owner,
+} from '../lib/legal';
 import { validateFoodTable } from '../lib/nutrition-table';
 
 /** Photos of the dishes, keyed by file name (e.g. "pollo-teriyaki.jpg"). */
@@ -32,9 +45,41 @@ const photos = new Map(
 
 const includeDrafts = import.meta.env.DEV;
 
-let catalogPromise: Promise<Catalog> | undefined;
+/** The validated site: catalog of dishes plus the legal texts and the owner's data (spec 004). */
+export type Site = {
+  catalog: Catalog;
+  legal: {
+    texts: Map<LegalId, LegalText>;
+    owner: Owner;
+    entries: CollectionEntry<'legal'>[];
+  };
+};
 
-async function loadCatalog(): Promise<Catalog> {
+let sitePromise: Promise<Site> | undefined;
+
+/**
+ * Validates the nutrition table, the dishes and the legal texts together (plan 004, section 4)
+ * and throws ONE Error with every error (spec 001 RF-25, spec 004 RF-12, RF-14, RF-16, RF-18).
+ * The owner's name and e-mail are read from astro:env (server secrets) and are never part of the
+ * message (RF-15).
+ */
+async function readSite(): Promise<Site> {
+  const legalEntries = await getCollection('legal');
+  const { texts, issues: textIssues } = validateLegalTexts(
+    legalEntries.map(({ id, data }) => ({ id, data })),
+  );
+  const { owner, issues: ownerIssues } = validateOwner({
+    name: LEGAL_OWNER_NAME,
+    email: LEGAL_OWNER_EMAIL,
+  });
+  const legalErrors = legalBuildIssues({
+    issues: [...textIssues, ...ownerIssues],
+    texts,
+    isDev: import.meta.env.DEV,
+    verificationMode: isVerificationMode(ALLOW_DRAFT_LEGAL),
+    onVercel: VERCEL === '1',
+  });
+
   // data/nutrition/foods.yaml: no entry = no file (RF-6); its data may be anything (RF-7).
   const table = await getCollection('nutrition');
   const foods = validateFoodTable(table[0]?.data, { exists: table.length > 0 });
@@ -44,22 +89,24 @@ async function loadCatalog(): Promise<Catalog> {
     new Set(photos.keys()),
     foods,
   );
-  if (foods.errors.length > 0 || catalog.errors.length > 0) {
-    throw new Error(`Hay datos no válidos.\n${formatAllErrors(foods.errors, catalog.errors)}`);
+  if (legalErrors.length > 0 || foods.errors.length > 0 || catalog.errors.length > 0) {
+    throw new Error(
+      `Hay datos no válidos.\n${formatAllErrors(foods.errors, catalog.errors, legalErrors)}`,
+    );
   }
-  return catalog;
+  return { catalog, legal: { texts, owner, entries: legalEntries } };
 }
 
 /** Validated once per build (or per dev request cycle) and reused by every page. */
-function getCatalog(): Promise<Catalog> {
-  if (import.meta.env.DEV) return loadCatalog(); // dev: re-read so edits to the YAML show up
-  catalogPromise ??= loadCatalog();
-  return catalogPromise;
+export function loadSite(): Promise<Site> {
+  if (import.meta.env.DEV) return readSite(); // dev: re-read so edits to the content show up
+  sitePromise ??= readSite();
+  return sitePromise;
 }
 
 /** Dishes for the listing, sorted by name; drafts only in `astro dev`. */
 export async function getVisibleDishes(): Promise<(Dish | DraftDish)[]> {
-  return selectVisibleDishes(await getCatalog(), { includeDrafts });
+  return selectVisibleDishes((await loadSite()).catalog, { includeDrafts });
 }
 
 /** A visible dish by its id (file name), or `undefined` if it does not exist or is hidden. */

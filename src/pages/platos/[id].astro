@@ -6,9 +6,12 @@
  * (RF-15). Paths come from the visible dishes only, so drafts get a page in `astro dev`
  * (with the "Borrador" label, RF-28) and none in the published site (RF-27); their missing or
  * invalid fields are simply not rendered (RF-29). Between ingredients and steps, the
- * "Macros por ración" block (spec 002, RF-19), also for drafts (RF-25, RF-26).
+ * "Macros por ración" block (spec 002, RF-19), also for drafts (RF-25, RF-26). After the recipe,
+ * outside its two columns, the "Vídeos de creadores" section (spec 003, RF-7, RF-8; drafts only
+ * bring their valid videos, or none, RF-18).
  */
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import CreatorVideos from '../../components/CreatorVideos.astro';
 import DishPhoto from '../../components/DishPhoto.astro';
 import DraftBadge from '../../components/DraftBadge.astro';
 import IngredientList from '../../components/IngredientList.astro';
@@ -90,6 +93,8 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 				</div>
 			)
 		}
+
+		<CreatorVideos videos={dish.videos ?? []} />
 	</article>
 </Layout>
 

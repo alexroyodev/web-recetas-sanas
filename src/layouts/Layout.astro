@@ -1,7 +1,9 @@
 ---
 /**
  * Base layout: Spanish interface (RNF-1), mobile viewport and base styles that avoid
- * horizontal scrolling at 375 px (RNF-2).
+ * horizontal scrolling at 375 px (RNF-2). Every page (listing, dish pages, legal pages, the 404
+ * and drafts in dev) ends with the legal footer (spec 004, RF-7): links to both legal pages, the
+ * current one marked with aria-current="page", and never the owner's e-mail.
  */
 interface Props {
 	/** Page title, without the site name. */
@@ -13,6 +15,15 @@ const SITE_NAME = 'Platos Sanos';
 const { title, description = 'Platos de restaurante recreados en versión sana, con ingredientes en gramos y pasos.' } =
 	Astro.props;
 const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME;
+
+/** Legal pages linked from the footer (spec 004, RF-6, RF-7; plan, section 5). */
+const LEGAL_LINKS = [
+	{ href: '/privacidad-y-cookies/', label: 'Privacidad y cookies' },
+	{ href: '/aviso-legal/', label: 'Aviso legal' },
+] as const;
+/** Path without trailing slashes, so "/aviso-legal" and "/aviso-legal/" match. */
+const withoutTrailingSlash = (path: string) => path.replace(/\/+$/, '') || '/';
+const currentPath = withoutTrailingSlash(Astro.url.pathname);
 ---
 
 <!doctype html>
@@ -35,6 +46,21 @@ const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME;
 		<main class="container">
 			<slot />
 		</main>
+		<footer class="site-footer">
+			<nav class="container" aria-label="Información legal">
+				<ul>
+					{
+						LEGAL_LINKS.map(({ href, label }) => (
+							<li>
+								<a href={href} aria-current={withoutTrailingSlash(href) === currentPath ? 'page' : undefined}>
+									{label}
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</nav>
+		</footer>
 	</body>
 </html>
 
@@ -66,6 +92,9 @@ const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME;
 	}
 
 	body {
+		display: flex;
+		flex-direction: column;
+		min-height: 100vh;
 		margin: 0;
 		background: var(--color-bg);
 		color: var(--color-ink);
@@ -132,6 +161,45 @@ const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME;
 	}
 
 	main {
+		flex: 1 0 auto;
 		padding-block: 1.5rem 3rem;
+	}
+
+	/* Legal footer (spec 004, RF-7): at the end of the page, styled like the header. */
+	.site-footer {
+		border-top: 1px solid var(--color-border);
+		background: var(--color-surface);
+		font-size: 0.9375rem;
+	}
+
+	.site-footer ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.5rem;
+		margin: 0;
+		padding: 1rem 0;
+		list-style: none;
+	}
+
+	.site-footer a {
+		display: inline-block;
+		padding-block: 0.25rem;
+		color: var(--color-muted);
+	}
+
+	.site-footer a:hover {
+		color: var(--color-accent);
+	}
+
+	.site-footer a[aria-current='page'] {
+		color: var(--color-ink);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.site-footer a:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
 	}
 </style>

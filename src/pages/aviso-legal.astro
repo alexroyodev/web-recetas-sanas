@@ -1,0 +1,25 @@
+---
+/**
+ * Legal page at /aviso-legal/ (spec 004, RF-6). loadSite() validates the whole site (dishes, table
+ * and legal texts) and throws its single message if anything blocks it, so a valid text always
+ * exists here. The Markdown body is rendered with render() of astro:content (verified in T1).
+ */
+import { render } from 'astro:content';
+import LegalPage from '../components/LegalPage.astro';
+import Layout from '../layouts/Layout.astro';
+import { loadSite } from '../data/catalog';
+import { LEGAL_TITLES, type LegalId } from '../lib/legal';
+
+const ID: LegalId = 'aviso-legal';
+const { legal } = await loadSite();
+const text = legal.texts.get(ID);
+const entry = legal.entries.find((candidate) => candidate.id === ID);
+if (text === undefined || entry === undefined) throw new Error(`Falta el texto legal ${ID}.md`);
+const { Content } = await render(entry);
+---
+
+<Layout title={LEGAL_TITLES[ID]}>
+	<LegalPage title={LEGAL_TITLES[ID]} text={text} owner={legal.owner}>
+		<Content />
+	</LegalPage>
+</Layout>

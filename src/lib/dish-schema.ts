@@ -8,6 +8,7 @@
  */
 import { z } from 'astro/zod';
 import type { NutritionView } from './nutrition';
+import type { Video } from './videos';
 import { normalizeText } from './text';
 
 export const DIFFICULTIES = ['fácil', 'media', 'difícil'] as const;
@@ -291,6 +292,8 @@ export type IngredientGroup = z.output<typeof ingredientGroupSchema>;
 
 /**
  * A valid published dish; `id` is the file name of its YAML (plan, decision 9). `nutrition`
- * holds its macros per serving (spec 002, RF-14–RF-24).
+ * holds its macros per serving (spec 002, RF-14–RF-24). `videos` holds its creator videos,
+ * already parsed (spec 003, RF-1; `[]` = none): they are validated by `validateVideos`, not by
+ * `publishedDishSchema` (spec 003, plan, decision 2).
  */
-export type Dish = z.output<typeof publishedDishSchema> & { id: string; nutrition: NutritionView };
+export type Dish = z.output<typeof publishedDishSchema> & { id: string; nutrition: NutritionView; videos: Video[] };

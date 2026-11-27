@@ -1,0 +1,282 @@
+---
+/**
+ * "Vídeos de creadores" section of a dish page (spec 003, RF-7–RF-9, RF-11, RF-13), with the
+ * videos in the order they were written. Nothing is rendered when there are no videos (RF-8).
+ * Each card ("recuadro", plan decision 6) is the frame, sized by the video shape (RF-9), with
+ * the credit below it, always visible (RF-13).
+ *
+ * The notice before loading is the one of spec 004, RF-5: it names the platform, says it may use
+ * cookies and links ("Más información", same tab) to "Privacidad y cookies", an internal page, so
+ * the link makes no third-party request. It is part of the frame's content, so it disappears with
+ * the rest when the player replaces it.
+ *
+ * Without JavaScript the frame holds the "Ver en <plataforma>" link to the video on its website
+ * (RF-11); the notice stays `hidden`. The player address is only kept in `data-embed-src`, which
+ * makes no request (RNF-6). With JavaScript, the script below shows the notice and turns the link
+ * into the "Cargar vídeo" button (RF-10); activating it replaces the frame's content with the
+ * official player and moves the focus to it (RF-12).
+ */
+import { creditText, embedUrl, PLATFORM_LABELS, watchUrl } from '../lib/video-url';
+import type { Video } from '../lib/videos';
+
+interface Props {
+	videos: Video[];
+}
+
+const { videos } = Astro.props;
+
+const cards = videos.map(({ url, creator, profile }) => ({
+	shape: url.shape,
+	label: PLATFORM_LABELS[url.platform],
+	creator,
+	profile,
+	title: creditText(creator, url.platform),
+	privacyLabel: `Más información sobre la privacidad de ${PLATFORM_LABELS[url.platform]}`,
+	loadLabel: `Cargar vídeo de ${creator} en ${PLATFORM_LABELS[url.platform]}`,
+	embedSrc: embedUrl(url),
+	watchHref: watchUrl(url),
+}));
+---
+
+{
+	cards.length > 0 && (
+		<section class="videos" aria-labelledby="videos">
+			<h2 id="videos">Vídeos de creadores</h2>
+			<ul class="video-list">
+				{cards.map((card) => (
+					<li class:list={['video-card', `video-card--${card.shape}`]}>
+						<div
+							class:list={['frame', `frame--${card.shape}`]}
+							data-embed-src={card.embedSrc}
+							data-title={card.title}
+							data-load-label={card.loadLabel}
+						>
+							<p class="notice" hidden>
+								Al cargarlo se descarga contenido de {card.label}, que puede usar cookies.{' '}
+								<a href="/privacidad-y-cookies/" aria-label={card.privacyLabel}>
+									Más información
+								</a>
+							</p>
+							<a class="watch-link" href={card.watchHref} target="_blank" rel="noopener noreferrer">
+								Ver en {card.label}
+							</a>
+						</div>
+						<p class="credit">
+							Vídeo de{' '}
+							{card.profile ? (
+								<a href={card.profile} target="_blank" rel="noopener noreferrer">
+									{card.creator}
+								</a>
+							) : (
+								card.creator
+							)}{' '}
+							en {card.label}
+						</p>
+					</li>
+				))}
+			</ul>
+		</section>
+	)
+}
+
+<script>
+	/*
+	 * Progressive enhancement (plan, section 6). Runs once per page and handles every frame, so it
+	 * works with several videos. Nothing here requests the platform until the button is activated
+	 * (RNF-6). Native <button>: Enter and Space activate it (RNF-3).
+	 */
+	const IFRAME_ALLOW =
+		'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write; web-share';
+
+	for (const frame of document.querySelectorAll<HTMLElement>('.frame[data-embed-src]')) {
+		const { embedSrc, title, loadLabel } = frame.dataset;
+		const link = frame.querySelector('.watch-link');
+		const notice = frame.querySelector<HTMLElement>('.notice');
+		if (!embedSrc || !title || !loadLabel || !link || !notice) continue;
+
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'load-button';
+		button.textContent = 'Cargar vídeo';
+		button.setAttribute('aria-label', loadLabel);
+		button.addEventListener('click', () => {
+			// Plan, section 5: the official player, no sandbox. Autoplay (TikTok only) is already in
+			// the embed address; YouTube and Instagram need a second click on the player (RF-12).
+			const iframe = document.createElement('iframe');
+			iframe.src = embedSrc;
+			iframe.title = title;
+			iframe.allow = IFRAME_ALLOW;
+			iframe.allowFullscreen = true;
+			iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+			iframe.loading = 'eager';
+			frame.classList.add('frame--loaded');
+			frame.replaceChildren(iframe);
+			iframe.focus();
+		});
+
+		link.replaceWith(button);
+		notice.hidden = false;
+	}
+</script>
+
+<style>
+	.videos {
+		margin-top: 2rem;
+		min-width: 0;
+	}
+
+	h2 {
+		margin: 0 0 1rem;
+		font-family: var(--font-heading);
+		font-size: 1.5rem;
+		line-height: 1.25;
+	}
+
+	/* One below the other on narrow screens; side by side while they fit on desktop (RF-7). */
+	.video-list {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.video-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		max-width: 100%;
+		min-width: 0;
+	}
+
+	/* Maximum widths (plan, section 6): 640 px horizontal, 320 px vertical and Instagram. */
+	.video-card--horizontal {
+		width: min(100%, 40rem);
+	}
+
+	.video-card--vertical,
+	.video-card--instagram {
+		width: min(100%, 20rem);
+	}
+
+	/* The frame keeps its size when the player replaces its content (RF-9). */
+	.frame {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.75rem;
+		width: 100%;
+		max-width: 100%;
+		padding: 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-chip);
+		text-align: center;
+		overflow: hidden;
+	}
+
+	/* 16:9 with YouTube's 200 px minimum height: not exact 16:9 on narrow screens. */
+	.frame--horizontal {
+		aspect-ratio: 16 / 9;
+		min-height: 200px;
+	}
+
+	.frame--vertical {
+		aspect-ratio: 9 / 16;
+	}
+
+	/* Fixed height, taller than 9:16; what does not fit scrolls inside the frame. */
+	.frame--instagram {
+		height: 40rem;
+		overflow: auto;
+	}
+
+	.notice {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.watch-link,
+	.frame :global(.load-button) {
+		padding: 0.5rem 1rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-surface);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.watch-link:hover {
+		text-decoration: underline;
+	}
+
+	/* The button is created by the script, so it has no scoped attribute: hence :global. */
+	.frame :global(.load-button) {
+		color: var(--color-accent);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.frame :global(.load-button:hover) {
+		background: var(--color-chip);
+	}
+
+	.frame :global(.load-button:focus-visible) {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	/* Loaded: the player fills the frame, whose size does not change (RF-9, border-box). */
+	.frame--loaded {
+		padding: 0;
+	}
+
+	.frame :global(iframe) {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border: 0;
+	}
+
+	.frame--instagram.frame--loaded {
+		overflow: hidden;
+	}
+
+	.notice a {
+		font-weight: 600;
+	}
+
+	.watch-link:focus-visible,
+	.notice a:focus-visible,
+	.credit a:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+
+	.watch-link:focus-visible {
+		border-radius: 999px;
+	}
+
+	.credit {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+
+	.credit a {
+		font-weight: 600;
+	}
+
+	@media (min-width: 52rem) {
+		.video-list {
+			flex-direction: row;
+			flex-wrap: wrap;
+		}
+	}
+</style>

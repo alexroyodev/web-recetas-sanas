@@ -89,6 +89,25 @@ export function invalidEntryWithoutName(): RawDishEntry {
   return entry('plato-sin-nombre', data);
 }
 
+/*
+ * Creator video addresses for the tests (spec 003). INVENTED ids with a valid shape: they
+ * never belong to a real creator and never go into `src/content/`.
+ */
+export const TEST_YT = 'TestVideo01';
+export const TEST_TT = '7234567890123456789';
+export const TEST_IG = 'AbC_1-x';
+export const TEST_YT_URL = `https://www.youtube.com/watch?v=${TEST_YT}`;
+export const TEST_TT_URL = `https://www.tiktok.com/@ana/video/${TEST_TT}`;
+export const TEST_IG_URL = `https://www.instagram.com/p/${TEST_IG}/`;
+export const TEST_YT_PROFILE = 'https://www.youtube.com/@anacocina';
+/** Not an accepted platform (spec 003, RF-2). */
+export const TEST_VIMEO_URL = 'https://vimeo.com/123456789';
+
+/** One video of a dish as the YAML would give it; each call returns a fresh copy. */
+export function videoData(url: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return { url, creator: 'Ana Cocina', ...overrides };
+}
+
 /** No photo files exist in the tests unless a test says so. */
 export const NO_PHOTOS: ReadonlySet<string> = new Set();
 

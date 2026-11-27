@@ -38,4 +38,17 @@ const nutrition = defineCollection({
   schema: z.unknown(),
 });
 
-export const collections = { dishes, nutrition };
+// Spec 004: the legal texts, one Markdown file per text (plan, section 2.1). The id is the file
+// name ("privacidad-y-cookies", "aviso-legal"). LAX frontmatter (`z.unknown()`): `validateLegalTexts`
+// (src/lib/legal.ts) checks `status` and `updated`, so its errors join the single message. A
+// date written without quotes arrives as a `Date` and is rejected there (verified in T1).
+const legal = defineCollection({
+  loader: glob({
+    pattern: '*.md',
+    base: './src/content/legal',
+    generateId: ({ entry }) => entry.replace(/\.md$/i, ''),
+  }),
+  schema: z.unknown(),
+});
+
+export const collections = { dishes, nutrition, legal };

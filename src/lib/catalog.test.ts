@@ -19,8 +19,18 @@ import {
   foodIndex,
   validDishData,
   validEntry,
+  videoData,
+  TEST_IG,
+  TEST_IG_URL,
+  TEST_TT,
+  TEST_TT_URL,
+  TEST_VIMEO_URL,
+  TEST_YT,
+  TEST_YT_PROFILE,
+  TEST_YT_URL,
 } from './test-fixtures';
 import { validateFoodTable } from './nutrition-table';
+import { legalBuildIssues, validateLegalTexts, validateOwner } from './legal';
 
 /** "dishId field" pairs, handy to compare errors without their messages. */
 function errorKeys(errors: ValidationError[]): string[] {
@@ -759,6 +769,72 @@ describe('formatAllErrors (spec 002, RF-12)', () => {
 
   it('returns an empty text when there are no errors', () => {
     expect(formatAllErrors([], [])).toBe('');
+    expect(formatAllErrors([], [], [])).toBe('');
+  });
+});
+
+describe('formatAllErrors with legal errors (spec 004, RF-12, RF-14, RF-15)', () => {
+  const SECRET_NAME = 'Titular Secreto Ficticio';
+  const SECRET_EMAIL = 'titular.secreto@ejemplo';
+  const table = validateFoodTable({ id: 'pepino' }, { exists: true });
+  const dishErrors = validateCatalog(
+    [validEntry('pollo', 'Pollo', { ingredients: [{ name: 'Huevo', grams: 0 }] })],
+    NO_PHOTOS,
+    foodIndex,
+  ).errors;
+  const texts = validateLegalTexts([
+    { id: 'privacidad-y-cookies', data: { status: 'borrador', updated: '2026-11-27' } },
+    { id: 'aviso-legal', data: { status: 'aprobado', updated: '2026-02-30', autor: 'X' } },
+  ]);
+  const owner = validateOwner({ name: SECRET_NAME, email: SECRET_EMAIL });
+  const legalErrors = legalBuildIssues({
+    issues: [...texts.issues, ...owner.issues],
+    texts: texts.texts,
+    isDev: false,
+    verificationMode: false,
+    onVercel: false,
+  });
+
+  it('puts the legal lines first, in a single text with the table and dish errors and one header', () => {
+    expect(formatAllErrors(table.errors, dishErrors, legalErrors).split('\n')).toEqual([
+      '7 errores: 4 en la información legal, 1 en la tabla nutricional y 2 en 1 plato',
+      '- Texto legal "Aviso legal": autor — clave desconocida',
+      '- Texto legal "Aviso legal": fecha de actualización — debe ser una fecha real con el formato "AAAA-MM-DD", p. ej. "2026-11-27"',
+      '- Texto legal "Privacidad y cookies": estado — está en borrador',
+      '- Datos del titular: correo — no es un correo válido',
+      '- tabla nutricional — debe ser una lista de alimentos',
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Huevo"): gramos [ingredients.0.grams] — debe ser un número mayor que 0',
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Huevo"): alimento [ingredients.0.food] — sin alimento',
+    ]);
+  });
+
+  it('never contains the owner name or email (RF-15)', () => {
+    const text = formatAllErrors(table.errors, dishErrors, legalErrors);
+    expect(text).not.toContain(SECRET_NAME);
+    expect(text).not.toContain(SECRET_EMAIL);
+    expect(text).not.toContain('secreto');
+  });
+
+  it('names a whole-text error and the verification mode error without a field', () => {
+    const missing = validateLegalTexts([{ id: 'aviso-legal', data: { status: 'aprobado', updated: '2026-11-27' } }]);
+    const onVercel = legalBuildIssues({
+      issues: missing.issues,
+      texts: missing.texts,
+      isDev: false,
+      verificationMode: true,
+      onVercel: true,
+    });
+    expect(formatAllErrors([], [], onVercel).split('\n')).toEqual([
+      '2 errores: 2 en la información legal',
+      '- Texto legal "Privacidad y cookies" — falta el archivo privacidad-y-cookies.md',
+      '- Modo de verificación local: ALLOW_DRAFT_LEGAL — no puede usarse en Vercel; quítalo de las variables de entorno del proyecto en Vercel',
+    ]);
+  });
+
+  it('joins two parts with "y" as before', () => {
+    expect(formatAllErrors([], dishErrors, legalErrors).split('\n')[0]).toBe(
+      '6 errores: 4 en la información legal y 2 en 1 plato',
+    );
   });
 });
 
@@ -819,5 +895,177 @@ describe('nutrition of the dishes in the catalog (spec 002, RF-14, RF-25, RF-26)
     );
     expect(catalog.errors).toEqual([]);
     expect(catalog.published.map((dish) => dish.nutrition.kind)).toEqual(['values', 'values']);
+  });
+});
+
+describe('creator videos in the catalog (spec 003, RF-1, RF-14–RF-18, RF-20)', () => {
+  const YT_VIDEO = { platform: 'youtube', id: TEST_YT, shape: 'horizontal', kind: 'watch' };
+  const TT_VIDEO = { platform: 'tiktok', id: TEST_TT, shape: 'vertical', kind: 'tiktok', tiktokUser: '@ana' };
+  const IG_VIDEO = { platform: 'instagram', id: TEST_IG, shape: 'instagram', kind: 'post' };
+
+  /** Formatted error lines (without the header) of a published dish with these videos. */
+  function videoErrorLines(videos: unknown): string[] {
+    const { errors } = validateCatalog([validEntry('pollo', 'Pollo', { videos })], NO_PHOTOS, foodIndex);
+    return formatValidationErrors(errors).split('\n').slice(1);
+  }
+
+  it('gives every dish without videos (absent, null or []) an empty list (RF-1)', () => {
+    const catalog = validateCatalog(
+      [validEntry('a', 'Plato A'), validEntry('b', 'Plato B', { videos: null }), validEntry('c', 'Plato C', { videos: [] })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published.map((dish) => dish.videos)).toEqual([[], [], []]);
+  });
+
+  it('keeps the valid videos of a published dish, parsed and in the written order', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('pollo', 'Pollo', {
+          videos: [
+            videoData(TEST_TT_URL),
+            videoData(` ${TEST_YT_URL} `, { creator: ' Ana Cocina ', profile: TEST_YT_PROFILE }),
+            videoData(TEST_IG_URL, { profile: '   ' }),
+          ],
+        }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published[0]!.videos).toEqual([
+      { url: TT_VIDEO, creator: 'Ana Cocina' },
+      { url: YT_VIDEO, creator: 'Ana Cocina', profile: TEST_YT_PROFILE },
+      { url: IG_VIDEO, creator: 'Ana Cocina' },
+    ]);
+    expect(catalog.published[0]!.videos[2]).not.toHaveProperty('profile');
+  });
+
+  it('puts a Vimeo video, an error of spec 001 and one of spec 002 in a single message, naming "vídeo 2: dirección" (RF-14, RF-17)', () => {
+    const table = validateFoodTable([...foodData(), { id: 'pepino', name: 'Pepino', kcal: -1 }], { exists: true });
+    const catalog = validateCatalog(
+      [
+        validEntry('pollo', 'Pollo', {
+          servings: 13,
+          ingredients: [{ name: 'Huevo', grams: 60 }],
+          videos: [videoData(TEST_YT_URL), videoData(TEST_VIMEO_URL)],
+        }),
+        validEntry('ok', 'Ok'),
+      ],
+      NO_PHOTOS,
+      table,
+    );
+    expect(errorKeys(catalog.errors)).toEqual(['pollo servings', 'pollo ingredients.0.food', 'pollo videos.1.url']);
+    expect(catalog.published.map((dish) => dish.id)).toEqual(['ok']);
+
+    const text = formatAllErrors(table.errors, catalog.errors);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe(`${table.errors.length + 3} errores: ${table.errors.length} en la tabla nutricional y 3 en 1 plato`);
+    expect(lines.slice(-3)).toEqual([
+      '- Plato "Pollo" (pollo): raciones [servings] — debe ser un número entero de 1 a 12',
+      '- Plato "Pollo" (pollo): ingrediente 1 ("Huevo"): alimento [ingredients.0.food] — sin alimento',
+      '- Plato "Pollo" (pollo): vídeo 2: dirección [videos.1.url] — no es una dirección admitida de YouTube, TikTok o Instagram',
+    ]);
+  });
+
+  it('names the video by its position and the field: creador, perfil or the unknown key (RF-14)', () => {
+    expect(
+      videoErrorLines([
+        videoData(TEST_YT_URL, { creator: '   ', profile: 'http://www.youtube.com/@ana' }),
+        videoData(TEST_TT_URL, { autor: 'Ana', constructor: 1 }),
+      ]),
+    ).toEqual([
+      '- Plato "Pollo" (pollo): vídeo 1: creador [videos.0.creator] — es obligatorio y no puede estar vacío',
+      '- Plato "Pollo" (pollo): vídeo 1: perfil [videos.0.profile] — debe empezar por https://',
+      '- Plato "Pollo" (pollo): vídeo 2: autor [videos.1.autor] — clave desconocida "autor"',
+      '- Plato "Pollo" (pollo): vídeo 2: constructor [videos.1.constructor] — clave desconocida "constructor"',
+    ]);
+  });
+
+  it('names a video that is not a set of data by its position, and the list as "vídeos" (RF-14, RF-15)', () => {
+    expect(videoErrorLines([TEST_YT_URL])).toEqual([
+      '- Plato "Pollo" (pollo): vídeo 1 [videos.0] — debe ser un vídeo con dirección y nombre del creador',
+    ]);
+    expect(videoErrorLines(TEST_YT_URL)).toEqual(['- Plato "Pollo" (pollo): vídeos [videos] — debe ser una lista de vídeos']);
+  });
+
+  it('reports more than 3 videos and a repeated one in the same message (RF-15, RF-16, RF-17)', () => {
+    expect(
+      videoErrorLines([
+        videoData(TEST_YT_URL),
+        videoData(`https://youtu.be/${TEST_YT}`),
+        videoData(TEST_TT_URL),
+        videoData(TEST_IG_URL, { creator: '' }),
+      ]),
+    ).toEqual([
+      '- Plato "Pollo" (pollo): vídeos [videos] — puede tener como máximo 3 vídeos (tiene 4)',
+      '- Plato "Pollo" (pollo): vídeo 4: creador [videos.3.creator] — es obligatorio y no puede estar vacío',
+      '- Plato "Pollo" (pollo): vídeo 2: dirección [videos.1.url] — el mismo vídeo aparece en las posiciones 1 y 2',
+    ]);
+  });
+
+  it('accepts the same video in two different dishes (RF-16)', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('a', 'Plato A', { videos: [videoData(TEST_YT_URL)] }),
+        validEntry('b', 'Plato B', { videos: [videoData(`https://youtu.be/${TEST_YT}`)] }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published.map((dish) => dish.videos)).toEqual([
+      [{ url: YT_VIDEO, creator: 'Ana Cocina' }],
+      [{ url: YT_VIDEO, creator: 'Ana Cocina' }],
+    ]);
+  });
+
+  describe('drafts (RF-18, RF-20)', () => {
+    const DRAFT_VIDEOS = [
+      videoData(TEST_VIMEO_URL),
+      videoData(TEST_YT_URL, { creator: '' }),
+      videoData(TEST_YT_URL, { profile: 'http://www.youtube.com/@ana', autor: 'Ana' }),
+      videoData(`https://youtu.be/${TEST_YT}`),
+      'https://www.tiktok.com/@ana/video/1',
+      videoData(TEST_TT_URL),
+    ];
+
+    it('gives no errors for invalid videos of a draft and keeps only the valid ones', () => {
+      const catalog = validateCatalog([draftEntry('borrador', validDishData({ videos: DRAFT_VIDEOS }))], NO_PHOTOS, foodIndex);
+      expect(catalog.errors).toEqual([]);
+      const expected = [
+        { url: YT_VIDEO, creator: 'Ana Cocina' },
+        { url: TT_VIDEO, creator: 'Ana Cocina' },
+      ];
+      expect(catalog.drafts[0]!.videos).toEqual(expected);
+      expect(toDraftView(draftEntry('borrador', { videos: DRAFT_VIDEOS }), NO_PHOTOS).videos).toEqual(expected);
+    });
+
+    it('leaves the videos out of a draft without valid videos, also when the list is not a list', () => {
+      for (const videos of [undefined, [], 'nada', [videoData(TEST_VIMEO_URL)]]) {
+        expect(toDraftView(draftEntry('x', { videos }), NO_PHOTOS)).toEqual({ id: 'x', isDraft: true });
+      }
+    });
+
+    it('checks every video once the same draft is published (draft: false)', () => {
+      const catalog = validateCatalog(
+        [entry('borrador', validDishData({ videos: DRAFT_VIDEOS, draft: false }))],
+        NO_PHOTOS,
+        foodIndex,
+      );
+      expect(catalog.published).toEqual([]);
+      expect(catalog.drafts).toEqual([]);
+      expect(errorKeys(catalog.errors)).toEqual([
+        'borrador videos',
+        'borrador videos.0.url',
+        'borrador videos.1.creator',
+        'borrador videos.2.profile',
+        'borrador videos.2.autor',
+        'borrador videos.4',
+        'borrador videos.2.url',
+        'borrador videos.3.url',
+      ]);
+    });
   });
 });
