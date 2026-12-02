@@ -1,4 +1,4 @@
-# CLAUDE.md — Platos Sanos (nombre provisional)
+# CLAUDE.md — Peca Sano
 
 Web de recetas: platos de restaurante elegidos a mano, recreados en versión sana, con ingredientes en gramos, pasos y macros por ración. Cada plato puede tener vídeos de creadores (TikTok, Instagram, YouTube) aprobados manualmente.
 

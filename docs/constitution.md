@@ -1,4 +1,4 @@
-# Constitución — Platos Sanos
+# Constitución — Peca Sano
 
 Principios innegociables. Toda spec, plan y tarea debe cumplirlos.
 

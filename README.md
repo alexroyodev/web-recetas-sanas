@@ -1,4 +1,4 @@
-# Platos Sanos
+# Peca Sano
 
 Web de recetas dedicada a recrear **platos de restaurante en versión sana**, con ingredientes medidos en gramos en crudo, cálculo exacto de macronutrientes desde una tabla nutricional local (BEDCA / USDA), vídeos oficiales de creadores y privacidad desde el diseño.
 

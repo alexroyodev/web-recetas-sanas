@@ -12,7 +12,7 @@ Propuesta, a confirmar por un profesional: como la web no tiene actividad econó
 
 ## Qué es esta web
 
-Platos Sanos es una web de recetas: platos de restaurante elegidos a mano y recreados en una versión más sana, con los ingredientes en gramos, los pasos y una estimación de las macros por ración.
+Peca Sano es una web de recetas: platos de restaurante elegidos a mano y recreados en una versión más sana, con los ingredientes en gramos, los pasos y una estimación de las macros por ración.
 
 ### Sin actividad económica (Pendiente de revisión profesional)
 

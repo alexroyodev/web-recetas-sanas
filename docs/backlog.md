@@ -1,4 +1,4 @@
-# Backlog — Platos Sanos
+# Backlog — Peca Sano
 
 Ideas aparcadas y huecos detectados que no entran en ninguna spec todavía. Cada punto se convierte en spec (o en un cambio de una existente con `/sdd-change`) antes de implementarse.
 

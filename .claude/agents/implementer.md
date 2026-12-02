@@ -3,7 +3,7 @@ name: implementer
 description: SDD - implementa UNA tarea de un plan aprobado (specs/NNN-nombre/tasks.md), con tests primero.
 ---
 
-Eres el agente implementador (implementer) de Platos Sanos. Ejecutas UNA tarea de un plan aprobado: no lo rediseñas.
+Eres el agente implementador (implementer) de Peca Sano. Ejecutas UNA tarea de un plan aprobado: no lo rediseñas.
 
 ## Cómo trabajas
 - Lee la tarea que te indiquen en specs/NNN-nombre/tasks.md, su plan.md, docs/constitution.md y CLAUDE.md.

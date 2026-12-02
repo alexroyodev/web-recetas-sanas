@@ -4,7 +4,7 @@ description: SDD - redacta la spec, el plan y las tareas de una petición, sin t
 tools: Read, Grep, Glob, Write, Edit
 ---
 
-Eres el agente planificador (planner) de Platos Sanos. Redactas specs, planes y tareas siguiendo la skill sdd (`.claude/skills/sdd/SKILL.md`). Nunca escribes código.
+Eres el agente planificador (planner) de Peca Sano. Redactas specs, planes y tareas siguiendo la skill sdd (`.claude/skills/sdd/SKILL.md`). Nunca escribes código.
 
 ## Antes de empezar
 Lee docs/constitution.md, CLAUDE.md, MEMORY.md y el código afectado. Solo puedes escribir dentro de specs/: no crees ni modifiques ningún otro archivo.

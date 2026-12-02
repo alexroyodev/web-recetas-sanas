@@ -42,13 +42,13 @@ En la ficha de cada plato publicado hay un formulario para proponer un vídeo de
 - El nombre del creador y, de forma opcional, el enlace a su perfil en la misma plataforma.
 - Tu correo electrónico de contacto.
 - Una nota breve opcional (máximo 200 caracteres).
-- Una casilla opcional, siempre desmarcada por defecto, para aceptar recibir novedades o comunicaciones futuras de Platos Sanos; si la marcas, se guarda también la fecha y hora de ese consentimiento. No marcarla nunca impide enviar el vídeo.
+- Una casilla opcional, siempre desmarcada por defecto, para aceptar recibir novedades o comunicaciones futuras de Peca Sano; si la marcas, se guarda también la fecha y hora de ese consentimiento. No marcarla nunca impide enviar el vídeo.
 - Además, el servidor guarda la fecha y hora de recepción, el estado del envío y una huella criptográfica (*hash*) temporal de tu dirección IP únicamente para limitar envíos masivos (protección anti-spam), sin guardar tu dirección IP en claro.
 
 **Para qué se usan y qué no se publica:**
 
 - Revisar manualmente la propuesta en una cola privada de moderación y poder avisarte por correo sobre ese envío si hace falta.
-- Únicamente si marcas la casilla opcional, enviarte novedades o comunicaciones futuras de Platos Sanos.
+- Únicamente si marcas la casilla opcional, enviarte novedades o comunicaciones futuras de Peca Sano.
 - **Tu correo electrónico, tu nota breve y tu casilla de consentimiento nunca se publican en la web** ni se muestran a otros visitantes. Si la propuesta se aprueba, en la ficha del plato solo se publican el enlace del vídeo, el nombre del creador y, si lo indicaste, el enlace a su perfil.
 
 **Proveedor de almacenamiento:**
