@@ -1,0 +1,209 @@
+---
+/**
+ * Interactive servings selector for dish pages (spec 007: RF-1, RF-2, RF-8–RF-10, RNF-1, RNF-2).
+ * Renders as a `<li class="servings-item">` inside the `.meta` list. Without JavaScript it shows
+ * only the static label ("Para N raciones") with zero broken controls (RF-10); when JS runs, it
+ * reveals the stepper buttons, restores `?raciones=N`, rescales `[data-base-grams]` ingredients
+ * and `[data-macros-totals]`, and syncs the URL via `history.replaceState` with zero cookies,
+ * storage, or network requests.
+ */
+import { formatServingsLabel } from '../lib/servings';
+
+interface Props {
+	baseServings: number;
+}
+
+const { baseServings } = Astro.props;
+---
+
+<li class="servings-item" data-servings-selector data-base-servings={String(baseServings)}>
+	<button type="button" class="step-btn" data-servings-dec aria-label="Reducir raciones" hidden>−</button>
+	<span class="servings-label" data-servings-label aria-live="polite">{formatServingsLabel(baseServings)}</span>
+	<button type="button" class="step-btn" data-servings-inc aria-label="Aumentar raciones" hidden>+</button>
+	<button type="button" class="reset-btn" data-servings-reset hidden>Restablecer</button>
+</li>
+
+<script>
+	import { deserializeExact } from '../lib/exact';
+	import {
+		SERVINGS_MAX,
+		SERVINGS_MIN,
+		buildServingsUrl,
+		clampServings,
+		formatScaledGrams,
+		formatServingsLabel,
+		formatTotalMacrosHeading,
+		parseServingsParam,
+		scaleMacrosTotal,
+		type PerServingMacros,
+	} from '../lib/servings';
+
+	type SerializedPerServing = {
+		kcal: [string, string];
+		protein: [string, string];
+		carbs: [string, string];
+		fat: [string, string];
+	};
+
+	function readPerServingMacros(): PerServingMacros | undefined {
+		const dataEl = document.getElementById('macros-per-serving-data');
+		if (!dataEl?.textContent) return undefined;
+		try {
+			const parsed = JSON.parse(dataEl.textContent) as SerializedPerServing;
+			return {
+				kcal: deserializeExact(parsed.kcal),
+				protein: deserializeExact(parsed.protein),
+				carbs: deserializeExact(parsed.carbs),
+				fat: deserializeExact(parsed.fat),
+			};
+		} catch {
+			return undefined;
+		}
+	}
+
+	function initServingsSelector(): void {
+		const root = document.querySelector<HTMLElement>('[data-servings-selector]');
+		if (!root) return;
+
+		const baseServings = Number(root.dataset.baseServings);
+		if (!Number.isInteger(baseServings) || baseServings < SERVINGS_MIN || baseServings > SERVINGS_MAX) {
+			return;
+		}
+
+		const decBtn = root.querySelector<HTMLButtonElement>('[data-servings-dec]');
+		const incBtn = root.querySelector<HTMLButtonElement>('[data-servings-inc]');
+		const resetBtn = root.querySelector<HTMLButtonElement>('[data-servings-reset]');
+		const labelEl = root.querySelector<HTMLElement>('[data-servings-label]');
+		if (!decBtn || !incBtn || !resetBtn || !labelEl) return;
+
+		decBtn.hidden = false;
+		incBtn.hidden = false;
+
+		const ingredientEls = Array.from(document.querySelectorAll<HTMLElement>('[data-base-grams]'));
+		const totalsEl = document.querySelector<HTMLElement>('[data-macros-totals]');
+		const totalsHeading = totalsEl?.querySelector<HTMLElement>('[data-totals-heading]') ?? null;
+		const totalKcal = totalsEl?.querySelector<HTMLElement>('[data-total-kcal]') ?? null;
+		const totalProtein = totalsEl?.querySelector<HTMLElement>('[data-total-protein]') ?? null;
+		const totalCarbs = totalsEl?.querySelector<HTMLElement>('[data-total-carbs]') ?? null;
+		const totalFat = totalsEl?.querySelector<HTMLElement>('[data-total-fat]') ?? null;
+		const perServing = readPerServingMacros();
+
+		let currentServings = parseServingsParam(window.location.search, baseServings);
+
+		function applyServings(n: number, updateUrl: boolean): void {
+			const next = clampServings(n);
+			currentServings = next;
+
+			labelEl!.textContent = formatServingsLabel(next);
+			decBtn!.disabled = next <= SERVINGS_MIN;
+			incBtn!.disabled = next >= SERVINGS_MAX;
+			resetBtn!.hidden = next === baseServings;
+
+			for (const el of ingredientEls) {
+				const baseGrams = Number(el.dataset.baseGrams);
+				if (Number.isFinite(baseGrams)) {
+					el.textContent = formatScaledGrams(baseGrams, baseServings, next);
+				}
+			}
+
+			if (totalsEl && perServing) {
+				if (next <= 1) {
+					totalsEl.hidden = true;
+				} else {
+					const totals = scaleMacrosTotal(perServing, next);
+					if (totalsHeading) totalsHeading.textContent = formatTotalMacrosHeading(next);
+					if (totalKcal) totalKcal.textContent = totals.kcal;
+					if (totalProtein) totalProtein.textContent = totals.protein;
+					if (totalCarbs) totalCarbs.textContent = totals.carbs;
+					if (totalFat) totalFat.textContent = totals.fat;
+					totalsEl.hidden = false;
+				}
+			}
+
+			if (updateUrl) {
+				const nextUrl = buildServingsUrl(window.location.href, next, baseServings);
+				window.history.replaceState(null, '', nextUrl);
+			}
+		}
+
+		decBtn.addEventListener('click', () => applyServings(currentServings - 1, true));
+		incBtn.addEventListener('click', () => applyServings(currentServings + 1, true));
+		resetBtn.addEventListener('click', () => applyServings(baseServings, true));
+
+		applyServings(currentServings, false);
+	}
+
+	initServingsSelector();
+</script>
+
+<style>
+	.servings-item {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.375rem;
+		max-width: 100%;
+		padding: 0.125rem 0.75rem;
+		border-radius: 999px;
+		background: var(--color-chip);
+	}
+
+	.servings-label {
+		font-variant-numeric: tabular-nums;
+	}
+
+	[hidden] {
+		display: none;
+	}
+
+	.step-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		padding: 0;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		background: var(--color-surface);
+		color: var(--color-ink);
+		font: inherit;
+		font-weight: 700;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.step-btn:hover:not(:disabled) {
+		border-color: var(--color-accent);
+		color: var(--color-accent);
+	}
+
+	.step-btn:focus-visible,
+	.reset-btn:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.step-btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.reset-btn {
+		padding: 0 0.25rem;
+		border: 0;
+		border-radius: 0.25rem;
+		background: transparent;
+		color: var(--color-accent);
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		cursor: pointer;
+	}
+
+	.reset-btn:hover {
+		opacity: 0.85;
+	}
+</style>

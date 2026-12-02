@@ -2,9 +2,11 @@
 /**
  * Ingredients of a dish (RF-8, RF-11, RF-12), in the order they were written and with the
  * quantities as written (RF-15). With groups: each group's title and its own list; without
- * groups: one single list. Each line comes from `formatIngredientLine`.
+ * groups: one single list. Each line matches `formatIngredientLine`, wrapping only the grams
+ * portion in `[data-base-grams]` so the servings selector (spec 007, RF-3, RF-4) can rescale
+ * weighted ingredients without touching "al gusto" items or notes.
  */
-import { formatIngredientLine } from '../lib/format';
+import { formatGrams, formatIngredientLine } from '../lib/format';
 import type { Dish, IngredientGroup } from '../lib/dish-schema';
 
 interface Props {
@@ -27,7 +29,13 @@ function isGroupList(list: Dish['ingredients']): list is IngredientGroup[] {
 					<h3 class="group-title">{group.title}</h3>
 					<ul class="ingredients">
 						{group.items.map((ingredient) => (
-							<li>{formatIngredientLine(ingredient)}</li>
+							<li>
+								{ingredient.grams !== undefined && ingredient.toTaste !== true ? (
+									<>{`${ingredient.name} — `}<span data-base-grams={String(ingredient.grams)}>{formatGrams(ingredient.grams)}</span>{ingredient.note ? ` (${ingredient.note})` : ''}</>
+								) : (
+									formatIngredientLine(ingredient)
+								)}
+							</li>
 						))}
 					</ul>
 				</section>
@@ -36,7 +44,13 @@ function isGroupList(list: Dish['ingredients']): list is IngredientGroup[] {
 	) : (
 		<ul class="ingredients">
 			{ingredients.map((ingredient) => (
-				<li>{formatIngredientLine(ingredient)}</li>
+				<li>
+					{ingredient.grams !== undefined && ingredient.toTaste !== true ? (
+						<>{`${ingredient.name} — `}<span data-base-grams={String(ingredient.grams)}>{formatGrams(ingredient.grams)}</span>{ingredient.note ? ` (${ingredient.note})` : ''}</>
+					) : (
+						formatIngredientLine(ingredient)
+					)}
+				</li>
 			))}
 		</ul>
 	)

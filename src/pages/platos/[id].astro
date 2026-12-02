@@ -16,6 +16,7 @@ import DishPhoto from '../../components/DishPhoto.astro';
 import DraftBadge from '../../components/DraftBadge.astro';
 import IngredientList from '../../components/IngredientList.astro';
 import MacrosPanel from '../../components/MacrosPanel.astro';
+import ServingsSelector from '../../components/ServingsSelector.astro';
 import VideoSubmissionForm from '../../components/VideoSubmissionForm.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getDish, getVisibleDishes } from '../../data/catalog';
@@ -58,11 +59,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 								</li>
 							)}
 							{dish.difficulty !== undefined && <li>Dificultad {dish.difficulty}</li>}
-							{dish.servings !== undefined && (
-								<li>
-									Para {dish.servings} {dish.servings === 1 ? 'ración' : 'raciones'}
-								</li>
-							)}
+							{dish.servings !== undefined && <ServingsSelector baseServings={dish.servings} />}
 						</ul>
 					)
 				}
@@ -80,7 +77,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 									<IngredientList ingredients={dish.ingredients} />
 								</section>
 							)}
-							<MacrosPanel nutrition={dish.nutrition} class="panel" />
+							<MacrosPanel nutrition={dish.nutrition} baseServings={dish.servings} class="panel" />
 						</div>
 					)}
 					{dish.steps && (
@@ -155,6 +152,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.375rem;
 		margin: 0.25rem 0 0;
 		padding: 0;
