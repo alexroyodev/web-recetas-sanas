@@ -9,6 +9,8 @@
  * with zero network requests, cookies, or web storage.
  */
 import {
+	SORT_LABELS,
+	SORT_OPTIONS,
 	formatResultCount,
 	normalizeSearchText,
 	type FilterableDish,
@@ -305,7 +307,19 @@ const serializedData = JSON.stringify({
 	</form>
 
 	<div class="status-bar">
-		<p class="result-count" aria-live="polite" data-result-count>{initialCountText}</p>
+		<div class="status-row">
+			<p class="result-count" aria-live="polite" data-result-count>{initialCountText}</p>
+			<label class="sort-control">
+				<span>Ordenar por</span>
+				<select name="orden" data-sort-select>
+					{
+						SORT_OPTIONS.map((option) => (
+							<option value={option}>{SORT_LABELS[option]}</option>
+						))
+					}
+				</select>
+			</label>
+		</div>
 		<div class="active-filters-row" data-active-filters-row hidden>
 			<div class="active-chips" data-active-chips></div>
 			<button type="button" class="clear-all-btn" data-clear-filters data-action-clear>
@@ -328,11 +342,14 @@ const serializedData = JSON.stringify({
 		filterDishIds,
 		formatResultCount,
 		hasActiveFilters,
+		isSortOption,
 		normalizeSearchText,
 		parseFilterParams,
 		serializeFilterParams,
+		sortDishIds,
 		type FilterState,
 		type FilterableDish,
+		type SortOption,
 	} from '../lib/filters';
 	import { DISH_TAG_LABELS, DISH_TAGS, type DishTag } from '../lib/tags';
 
@@ -395,11 +412,17 @@ const serializedData = JSON.stringify({
 		const ingSearchInput = panel.querySelector<HTMLInputElement>('[data-ingredient-search]');
 
 		const resultCountEl = panel.querySelector<HTMLElement>('[data-result-count]');
+		const sortSelect = panel.querySelector<HTMLSelectElement>('[data-sort-select]');
 		const activeFiltersRow = panel.querySelector<HTMLElement>('[data-active-filters-row]');
 		const activeChipsEl = panel.querySelector<HTMLElement>('[data-active-chips]');
 		const emptyResultsEl = document.querySelector<HTMLElement>('[data-empty-results]');
 		const clearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-clear-filters]'));
 		const dishItems = Array.from(grid.querySelectorAll<HTMLLIElement>(':scope > li[data-dish-id]'));
+		const dishItemById = new Map<string, HTMLLIElement>();
+		for (const item of dishItems) {
+			const id = item.dataset.dishId;
+			if (id) dishItemById.set(id, item);
+		}
 
 		const ingredientLabelById = new Map<string, string>();
 		for (const input of includeInputs) {
@@ -443,11 +466,13 @@ const serializedData = JSON.stringify({
 		};
 
 		const readStateFromControls = (): FilterState => {
+			const sort: SortOption = isSortOption(sortSelect?.value) ? sortSelect.value : 'az';
 			const state: FilterState = {
 				query: queryInput?.value ?? '',
 				tags: tagInputs.filter((el) => el.checked).map((el) => el.value as DishTag),
 				includeIngredients: includeInputs.filter((el) => el.checked).map((el) => el.value),
 				excludeIngredients: excludeInputs.filter((el) => el.checked).map((el) => el.value),
+				sort,
 			};
 
 			const maxKcal = readNumberInput(maxKcalInput);
@@ -481,6 +506,7 @@ const serializedData = JSON.stringify({
 			}
 			if (maxCarbsInput) maxCarbsInput.value = state.maxCarbs !== undefined ? String(state.maxCarbs) : '';
 			if (maxFatInput) maxFatInput.value = state.maxFat !== undefined ? String(state.maxFat) : '';
+			if (sortSelect) sortSelect.value = state.sort;
 		};
 
 		const createChipButton = (
@@ -617,11 +643,14 @@ const serializedData = JSON.stringify({
 
 		const applyState = (state: Readonly<FilterState>, options: { syncUrl: boolean }): void => {
 			const matchingIds = new Set(filterDishIds(dishes, state));
+			const orderedIds = sortDishIds(dishes, state.sort);
 			const active = hasActiveFilters(state);
 
-			for (const item of dishItems) {
-				const id = item.dataset.dishId ?? '';
+			for (const id of orderedIds) {
+				const item = dishItemById.get(id);
+				if (!item) continue;
 				item.hidden = !matchingIds.has(id);
+				grid.appendChild(item);
 			}
 
 			grid.hidden = matchingIds.size === 0;
@@ -716,14 +745,18 @@ const serializedData = JSON.stringify({
 			input.addEventListener('change', onControlChange);
 		}
 
+		sortSelect?.addEventListener('change', onControlChange);
+
 		for (const button of clearButtons) {
 			button.addEventListener('click', () => {
-				syncControlsFromState(EMPTY_FILTER_STATE);
+				const currentSort: SortOption = isSortOption(sortSelect?.value) ? sortSelect.value : 'az';
+				const nextState: FilterState = { ...EMPTY_FILTER_STATE, sort: currentSort };
+				syncControlsFromState(nextState);
 				if (ingSearchInput && ingSearchInput.value !== '') {
 					ingSearchInput.value = '';
 					filterIngredientPills('');
 				}
-				applyState(EMPTY_FILTER_STATE, { syncUrl: true });
+				applyState(nextState, { syncUrl: true });
 				queryInput?.focus();
 			});
 		}
@@ -1154,7 +1187,7 @@ const serializedData = JSON.stringify({
 		font-size: 0.8125rem;
 	}
 
-	/* Result count + active filter chips bar */
+	/* Result count + sort + active filter chips bar */
 	.status-bar {
 		display: flex;
 		flex-direction: column;
@@ -1164,11 +1197,62 @@ const serializedData = JSON.stringify({
 		border-top: 1px solid var(--color-border);
 	}
 
+	.status-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 0.75rem;
+		min-width: 0;
+	}
+
 	.result-count {
 		margin: 0;
 		color: var(--color-muted);
 		font-size: 0.875rem;
 		font-weight: 500;
+	}
+
+	.sort-control {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		max-width: 100%;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		font-weight: 500;
+	}
+
+	.sort-control span {
+		white-space: nowrap;
+	}
+
+	.sort-control select {
+		min-width: 0;
+		max-width: 100%;
+		min-height: 2.15rem;
+		padding: 0.3rem 0.65rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-surface);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 500;
+		cursor: pointer;
+		transition:
+			border-color 0.15s ease,
+			box-shadow 0.15s ease;
+	}
+
+	.sort-control select:hover {
+		border-color: var(--color-accent);
+	}
+
+	.sort-control select:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
+		border-color: var(--color-accent);
 	}
 
 	.active-filters-row {
@@ -1301,13 +1385,6 @@ const serializedData = JSON.stringify({
 		.macros-grid {
 			grid-template-columns: repeat(4, minmax(0, 1fr));
 			gap: 0.75rem;
-		}
-
-		.status-bar {
-			flex-direction: row;
-			flex-wrap: wrap;
-			align-items: center;
-			justify-content: space-between;
 		}
 	}
 </style>

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { fromNumber, serializeExact } from './exact';
 import {
   EMPTY_FILTER_STATE,
+  SORT_LABELS,
+  SORT_OPTIONS,
   collectSelectableIngredients,
   filterDishIds,
   formatResultCount,
@@ -10,9 +12,11 @@ import {
   normalizeSearchText,
   parseFilterParams,
   serializeFilterParams,
+  sortDishIds,
   type FilterState,
   type FilterableDish,
   type SerializedPer100g,
+  type SortOption,
 } from './filters';
 import { DISH_TAGS } from './tags';
 
@@ -261,9 +265,12 @@ describe('matchesFilters & filterDishIds', () => {
 });
 
 describe('hasActiveFilters', () => {
-  it('returns false for empty state and whitespace-only query', () => {
+  it('returns false for empty state, whitespace-only query, and non-default sort alone', () => {
     expect(hasActiveFilters(EMPTY_FILTER_STATE)).toBe(false);
     expect(hasActiveFilters(state({ query: '   ' }))).toBe(false);
+    expect(hasActiveFilters(state({ sort: 'kcal-asc' }))).toBe(false);
+    expect(hasActiveFilters(state({ sort: 'protein-desc' }))).toBe(false);
+    expect(hasActiveFilters(state({ sort: 'time-asc' }))).toBe(false);
   });
 
   it('returns true when any filter group is active, including numeric limit 0', () => {
@@ -278,15 +285,135 @@ describe('hasActiveFilters', () => {
   });
 });
 
-describe('serializeFilterParams & parseFilterParams (RF-17)', () => {
-  const validIngredients = ['salmon-crudo', 'arroz-blanco', 'aguacate', 'huevo'];
-
-  it('omits empty params when state has no active filters', () => {
-    expect(serializeFilterParams(EMPTY_FILTER_STATE).toString()).toBe('');
-    expect(serializeFilterParams(state({ query: '   ' })).toString()).toBe('');
+describe('SORT_OPTIONS, SORT_LABELS & sortDishIds (spec 008: RF-1, RF-2)', () => {
+  it('exposes the 4 sort options and their Spanish labels', () => {
+    expect(SORT_OPTIONS).toEqual(['az', 'kcal-asc', 'protein-desc', 'time-asc']);
+    expect(SORT_LABELS).toEqual({
+      az: 'Nombre (A–Z)',
+      'kcal-asc': 'Menos kcal / 100 g',
+      'protein-desc': 'Más proteína / 100 g',
+      'time-asc': 'Más rápidos',
+    });
   });
 
-  it('serializes using the exact URL keys and round-trips cleanly', () => {
+  const SORT_DISHES: FilterableDish[] = [
+    {
+      id: 'poke-de-salmon',
+      name: 'Poke de salmón',
+      searchText: 'poke de salmon',
+      tags: ['bowls'],
+      ingredientIds: [],
+      per100g: per100g(150, 14.5, 16.2, 3.8),
+      totalMinutes: 20,
+    },
+    {
+      id: 'pollo-teriyaki',
+      name: 'Pollo teriyaki',
+      searchText: 'pollo teriyaki',
+      tags: ['asiatica'],
+      ingredientIds: [],
+      per100g: per100g(150.04, 22, 12, 0),
+      totalMinutes: 20,
+    },
+    {
+      id: 'ensalada-cesar',
+      name: 'Ensalada César',
+      searchText: 'ensalada cesar',
+      tags: ['bowls'],
+      ingredientIds: [],
+      per100g: per100g(150, 22, 8, 5),
+      totalMinutes: 10,
+    },
+    {
+      id: 'arroz-con-leche',
+      name: 'Árbol de especias',
+      searchText: 'arbol de especias',
+      tags: ['postres'],
+      ingredientIds: [],
+      per100g: per100g(210.5, 18, 20, 7.5),
+    },
+    {
+      id: 'infusion-especiada',
+      name: 'Infusión especiada',
+      searchText: 'infusion especiada',
+      tags: ['navidenas'],
+      ingredientIds: [],
+    },
+    {
+      id: 'noquis-caseros',
+      name: 'Ñoquis caseros',
+      searchText: 'noquis caseros',
+      tags: ['italiana'],
+      ingredientIds: [],
+      totalMinutes: 35,
+    },
+  ];
+
+  it('sorts by Spanish alphabetical name (az) without mutating input', () => {
+    const snapshot = SORT_DISHES.map((d) => d.id);
+    expect(sortDishIds(SORT_DISHES, 'az')).toEqual([
+      'arroz-con-leche',
+      'ensalada-cesar',
+      'infusion-especiada',
+      'noquis-caseros',
+      'poke-de-salmon',
+      'pollo-teriyaki',
+    ]);
+    expect(SORT_DISHES.map((d) => d.id)).toEqual(snapshot);
+  });
+
+  it('falls back to id when name is omitted in FilterableDish', () => {
+    expect(sortDishIds(ALL_DISHES, 'az')).toEqual([
+      'hamburguesa-de-ternera',
+      'infusion-especiada',
+      'poke-de-salmon',
+      'pollo-teriyaki',
+    ]);
+  });
+
+  it('sorts by exact kcal-asc, breaking ties by Spanish name and placing dishes without per100g last', () => {
+    expect(sortDishIds(SORT_DISHES, 'kcal-asc')).toEqual([
+      'ensalada-cesar', // 150, tie broken before Poke
+      'poke-de-salmon', // 150
+      'pollo-teriyaki', // 150.04 (exact comparison > 150)
+      'arroz-con-leche', // 210.5
+      'infusion-especiada', // no per100g, tie broken before Ñoquis
+      'noquis-caseros', // no per100g
+    ]);
+  });
+
+  it('sorts by exact protein-desc, breaking ties by Spanish name and placing dishes without per100g last', () => {
+    expect(sortDishIds(SORT_DISHES, 'protein-desc')).toEqual([
+      'ensalada-cesar', // 22, tie broken before Pollo
+      'pollo-teriyaki', // 22
+      'arroz-con-leche', // 18
+      'poke-de-salmon', // 14.5
+      'infusion-especiada', // no per100g
+      'noquis-caseros', // no per100g
+    ]);
+  });
+
+  it('sorts by time-asc, breaking ties by Spanish name and placing dishes without totalMinutes last', () => {
+    expect(sortDishIds(SORT_DISHES, 'time-asc')).toEqual([
+      'ensalada-cesar', // 10 min
+      'poke-de-salmon', // 20 min, tie broken before Pollo
+      'pollo-teriyaki', // 20 min
+      'noquis-caseros', // 35 min
+      'arroz-con-leche', // no totalMinutes, tie broken before Infusión
+      'infusion-especiada', // no totalMinutes
+    ]);
+  });
+});
+
+describe('serializeFilterParams & parseFilterParams (RF-17, spec 008 RF-3)', () => {
+  const validIngredients = ['salmon-crudo', 'arroz-blanco', 'aguacate', 'huevo'];
+
+  it('omits empty params and default sort (az) when state has no active filters', () => {
+    expect(serializeFilterParams(EMPTY_FILTER_STATE).toString()).toBe('');
+    expect(serializeFilterParams(state({ query: '   ', sort: 'az' })).toString()).toBe('');
+  });
+
+  it('serializes using the exact URL keys (including orden) and round-trips cleanly', () => {
     const input = state({
       query: '  salmón  ',
       tags: ['bowls', 'asiatica'],
@@ -296,6 +423,7 @@ describe('serializeFilterParams & parseFilterParams (RF-17)', () => {
       minProtein: 14.5,
       maxCarbs: 20,
       maxFat: 0,
+      sort: 'protein-desc',
     });
 
     const params = serializeFilterParams(input);
@@ -307,6 +435,7 @@ describe('serializeFilterParams & parseFilterParams (RF-17)', () => {
     expect(params.get('minProteina')).toBe('14.5');
     expect(params.get('maxHidratos')).toBe('20');
     expect(params.get('maxGrasa')).toBe('0');
+    expect(params.get('orden')).toBe('protein-desc');
 
     const restored = parseFilterParams(params, { validTags: DISH_TAGS, validIngredients });
     expect(restored).toEqual({
@@ -318,12 +447,25 @@ describe('serializeFilterParams & parseFilterParams (RF-17)', () => {
       minProtein: 14.5,
       maxCarbs: 20,
       maxFat: 0,
+      sort: 'protein-desc',
     });
+  });
+
+  it('serializes and parses all non-default sort values and falls back to az for invalid orden', () => {
+    for (const sort of ['kcal-asc', 'protein-desc', 'time-asc'] as SortOption[]) {
+      const params = serializeFilterParams(state({ sort }));
+      expect(params.toString()).toBe(`orden=${sort}`);
+      const parsed = parseFilterParams(params, { validTags: DISH_TAGS, validIngredients });
+      expect(parsed.sort).toBe(sort);
+    }
+
+    const invalid = parseFilterParams('?orden=inventado', { validTags: DISH_TAGS, validIngredients });
+    expect(invalid.sort).toBe('az');
   });
 
   it('ignores invalid, negative, non-numeric, and unknown URL params cleanly without throwing', () => {
     const params = new URLSearchParams(
-      'tematica=inventada,bowls,bowls&maxKcal=-5&incluir=no-existe,aguacate&excluir=desconocido&minProteina=abc&maxHidratos=&maxGrasa=Infinity&foo=bar',
+      'tematica=inventada,bowls,bowls&maxKcal=-5&incluir=no-existe,aguacate&excluir=desconocido&minProteina=abc&maxHidratos=&maxGrasa=Infinity&orden=invalid&foo=bar',
     );
 
     const parsed = parseFilterParams(params, { validTags: DISH_TAGS, validIngredients });
@@ -332,11 +474,12 @@ describe('serializeFilterParams & parseFilterParams (RF-17)', () => {
       tags: ['bowls'],
       includeIngredients: ['aguacate'],
       excludeIngredients: [],
+      sort: 'az',
     });
   });
 
   it('accepts a raw query string as well as URLSearchParams', () => {
-    const parsed = parseFilterParams('?q=pollo&maxGrasa=0', {
+    const parsed = parseFilterParams('?q=pollo&maxGrasa=0&orden=time-asc', {
       validTags: DISH_TAGS,
       validIngredients,
     });
@@ -346,6 +489,7 @@ describe('serializeFilterParams & parseFilterParams (RF-17)', () => {
       includeIngredients: [],
       excludeIngredients: [],
       maxFat: 0,
+      sort: 'time-asc',
     });
   });
 });

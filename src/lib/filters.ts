@@ -8,6 +8,23 @@
 import { compareExact, deserializeExact, fromNumber } from './exact';
 import { DISH_TAGS, type DishTag } from './tags';
 
+export const SORT_OPTIONS = ['az', 'kcal-asc', 'protein-desc', 'time-asc'] as const;
+
+export type SortOption = (typeof SORT_OPTIONS)[number];
+
+export const SORT_LABELS: Record<SortOption, string> = {
+  az: 'Nombre (A–Z)',
+  'kcal-asc': 'Menos kcal / 100 g',
+  'protein-desc': 'Más proteína / 100 g',
+  'time-asc': 'Más rápidos',
+};
+
+const VALID_SORT_SET: ReadonlySet<string> = new Set(SORT_OPTIONS);
+
+export function isSortOption(value: string | undefined | null): value is SortOption {
+  return typeof value === 'string' && VALID_SORT_SET.has(value);
+}
+
 export type SerializedPer100g = {
   kcal: [string, string];
   protein: [string, string];
@@ -17,11 +34,13 @@ export type SerializedPer100g = {
 
 export type FilterableDish = {
   id: string;
+  name?: string;
   /** Searchable text combining dish name, description, and inspiration restaurant. */
   searchText: string;
   tags: readonly DishTag[];
   ingredientIds: readonly string[];
   per100g?: SerializedPer100g;
+  totalMinutes?: number;
 };
 
 export type SelectableIngredient = {
@@ -38,6 +57,7 @@ export type FilterState = {
   minProtein?: number;
   maxCarbs?: number;
   maxFat?: number;
+  sort: SortOption;
 };
 
 export const EMPTY_FILTER_STATE: Readonly<FilterState> = Object.freeze({
@@ -45,6 +65,7 @@ export const EMPTY_FILTER_STATE: Readonly<FilterState> = Object.freeze({
   tags: [],
   includeIngredients: [],
   excludeIngredients: [],
+  sort: 'az',
 });
 
 const PARAM_KEYS = {
@@ -56,6 +77,7 @@ const PARAM_KEYS = {
   minProtein: 'minProteina',
   maxCarbs: 'maxHidratos',
   maxFat: 'maxGrasa',
+  sort: 'orden',
 } as const;
 
 function isValidLimit(value: number | undefined): value is number {
@@ -197,7 +219,61 @@ export function filterDishIds(dishes: readonly FilterableDish[], state: Readonly
   return dishes.filter((dish) => matchesFilters(dish, state)).map((dish) => dish.id);
 }
 
-/** Serializes active filters into `URLSearchParams`, omitting empty/invalid entries. */
+function compareDishNames(a: FilterableDish, b: FilterableDish): number {
+  const nameA = a.name ?? a.id;
+  const nameB = b.name ?? b.id;
+  const byName = nameA.localeCompare(nameB, 'es', { sensitivity: 'base' });
+  return byName !== 0 ? byName : a.id.localeCompare(b.id, 'es');
+}
+
+/**
+ * Returns all dish IDs sorted deterministically according to `sort` (spec 008: RF-1, RF-2):
+ * - `'az'`: Spanish alphabetical order on `name ?? id`
+ * - `'kcal-asc'`: ascending exact `per100g.kcal` (dishes without `per100g` last)
+ * - `'protein-desc'`: descending exact `per100g.protein` (dishes without `per100g` last)
+ * - `'time-asc'`: ascending `totalMinutes` (dishes without `totalMinutes` last)
+ * Ties are always broken by Spanish alphabetical name.
+ */
+export function sortDishIds(dishes: readonly FilterableDish[], sort: SortOption): string[] {
+  const copy = [...dishes];
+
+  copy.sort((a, b) => {
+    if (sort === 'kcal-asc') {
+      if (!a.per100g && !b.per100g) return compareDishNames(a, b);
+      if (!a.per100g) return 1;
+      if (!b.per100g) return -1;
+      const cmp = compareExact(deserializeExact(a.per100g.kcal), deserializeExact(b.per100g.kcal));
+      return cmp !== 0 ? cmp : compareDishNames(a, b);
+    }
+
+    if (sort === 'protein-desc') {
+      if (!a.per100g && !b.per100g) return compareDishNames(a, b);
+      if (!a.per100g) return 1;
+      if (!b.per100g) return -1;
+      const cmp = compareExact(
+        deserializeExact(b.per100g.protein),
+        deserializeExact(a.per100g.protein),
+      );
+      return cmp !== 0 ? cmp : compareDishNames(a, b);
+    }
+
+    if (sort === 'time-asc') {
+      const hasA = typeof a.totalMinutes === 'number' && Number.isFinite(a.totalMinutes);
+      const hasB = typeof b.totalMinutes === 'number' && Number.isFinite(b.totalMinutes);
+      if (!hasA && !hasB) return compareDishNames(a, b);
+      if (!hasA) return 1;
+      if (!hasB) return -1;
+      const cmp = a.totalMinutes! - b.totalMinutes!;
+      return cmp !== 0 ? cmp : compareDishNames(a, b);
+    }
+
+    return compareDishNames(a, b);
+  });
+
+  return copy.map((dish) => dish.id);
+}
+
+/** Serializes active filters and non-default sort into `URLSearchParams`, omitting empty/invalid entries. */
 export function serializeFilterParams(state: Readonly<FilterState>): URLSearchParams {
   const params = new URLSearchParams();
 
@@ -225,6 +301,9 @@ export function serializeFilterParams(state: Readonly<FilterState>): URLSearchPa
   if (isValidLimit(state.minProtein)) params.set(PARAM_KEYS.minProtein, String(state.minProtein));
   if (isValidLimit(state.maxCarbs)) params.set(PARAM_KEYS.maxCarbs, String(state.maxCarbs));
   if (isValidLimit(state.maxFat)) params.set(PARAM_KEYS.maxFat, String(state.maxFat));
+  if (isSortOption(state.sort) && state.sort !== 'az') {
+    params.set(PARAM_KEYS.sort, state.sort);
+  }
 
   return params;
 }
@@ -266,11 +345,15 @@ export function parseFilterParams(
   const validTagSet = new Set<DishTag>(options.validTags ?? DISH_TAGS);
   const validIngredientSet = new Set<string>(options.validIngredients);
 
+  const rawSort = searchParams.get(PARAM_KEYS.sort)?.trim();
+  const sort: SortOption = isSortOption(rawSort) ? rawSort : 'az';
+
   const result: FilterState = {
     query: searchParams.get(PARAM_KEYS.query)?.trim() ?? '',
     tags: parseListParam(searchParams, PARAM_KEYS.tags, validTagSet),
     includeIngredients: parseListParam(searchParams, PARAM_KEYS.includeIngredients, validIngredientSet),
     excludeIngredients: parseListParam(searchParams, PARAM_KEYS.excludeIngredients, validIngredientSet),
+    sort,
   };
 
   const maxKcal = parseNonNegativeNumberParam(searchParams, PARAM_KEYS.maxKcal);

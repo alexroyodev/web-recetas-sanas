@@ -24,10 +24,14 @@ const filterableDishes: FilterableDish[] = dishes.map((dish) => {
 	);
 	const entry: FilterableDish = {
 		id: dish.id,
+		name: dish.name ?? '(Sin nombre)',
 		searchText: normalizeSearchText(searchParts.join(' ')),
 		tags: dish.tags,
 		ingredientIds: dish.ingredientFoodIds,
 	};
+	if (typeof dish.totalMinutes === 'number') {
+		entry.totalMinutes = dish.totalMinutes;
+	}
 	if (dish.nutrition.kind === 'values') {
 		entry.per100g = {
 			kcal: serializeExact(dish.nutrition.per100g.kcal),
