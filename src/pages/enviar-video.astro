@@ -165,28 +165,16 @@ async function parseRequestBody(request: Request): Promise<ParsedRawSubmission |
 	};
 }
 
-if (Astro.request.method === 'GET') {
-	return new Response(null, {
-		status: 302,
-		headers: {
-			...SECURITY_HEADERS,
-			Location: '/',
-		},
-	});
-}
-
-if (Astro.request.method !== 'POST') {
+if (Astro.request.method !== 'GET' && Astro.request.method !== 'POST') {
 	return new Response('Método no permitido.', {
 		status: 405,
 		headers: {
 			...SECURITY_HEADERS,
-			Allow: 'POST',
+			Allow: 'GET, POST',
 			'Content-Type': 'text/plain; charset=utf-8',
 		},
 	});
 }
-
-const wantsJson = Astro.request.headers.get('accept')?.includes('application/json') ?? false;
 
 let viewMode: 'success' | 'form' | 'invalid-dish' = 'form';
 let dishSummary: PublishedDishVideoSummary | undefined;
@@ -195,7 +183,24 @@ let formErrors: SubmissionError[] = [];
 let generalError: string | undefined;
 let confirmationMessage = SUCCESS_MESSAGE;
 
-const parsed = await parseRequestBody(Astro.request);
+if (Astro.request.method === 'GET') {
+	const plato = Astro.url.searchParams.get('plato')?.trim() ?? '';
+	const publishedMap = plato ? await getPublishedDishIdsAndVideos() : null;
+	dishSummary = publishedMap?.get(plato);
+	if (!dishSummary) {
+		return new Response(null, {
+			status: 302,
+			headers: {
+				...SECURITY_HEADERS,
+				Location: '/',
+			},
+		});
+	}
+	viewMode = 'form';
+} else {
+	const wantsJson = Astro.request.headers.get('accept')?.includes('application/json') ?? false;
+
+	const parsed = await parseRequestBody(Astro.request);
 if (!parsed) {
 	if (wantsJson) {
 		return jsonResponse({ ok: false, message: 'No se han podido leer los datos del envío.' }, 400);
@@ -351,13 +356,14 @@ if (!parsed) {
 		}
 	}
 }
+}
 
 const pageTitle =
 	viewMode === 'success'
 		? 'Propuesta recibida'
 		: dishSummary
-			? `Proponer un vídeo · ${dishSummary.name}`
-			: 'Proponer un vídeo';
+			? `Proponer vídeo · ${dishSummary.name}`
+			: 'Proponer vídeo';
 ---
 
 <Layout title={pageTitle}>

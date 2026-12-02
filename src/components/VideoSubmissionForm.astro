@@ -65,10 +65,13 @@ const hasErrors = summaryItems.length > 0;
 ---
 
 <section class="submission-panel" aria-labelledby="proponer-video">
-	<h2 id="proponer-video">Proponer un vídeo</h2>
+	<h1 id="proponer-video">Proponer un vídeo</h1>
+	<p class="dish-target">
+		<span class="dish-target-label">Plato seleccionado:</span> <strong>{dishName}</strong>
+	</p>
 	<p class="intro">
-		¿Conoces un vídeo de YouTube, TikTok o Instagram preparando <strong>{dishName}</strong>? Propónlo para que lo
-		revisemos y podamos añadirlo a esta ficha.
+		Propón un vídeo de YouTube, TikTok o Instagram preparando este plato para que lo revisemos y podamos añadirlo a su
+		ficha.
 	</p>
 
 	<form class="submission-form" method="post" action="/enviar-video" novalidate data-submission-form>
@@ -397,7 +400,6 @@ const hasErrors = summaryItems.length > 0;
 <style>
 	.submission-panel {
 		position: relative;
-		margin-top: 2rem;
 		padding: 1.25rem 1rem;
 		border: 1px solid var(--color-border);
 		border-radius: 0.75rem;
@@ -405,11 +407,28 @@ const hasErrors = summaryItems.length > 0;
 		min-width: 0;
 	}
 
-	h2 {
-		margin: 0 0 0.5rem;
+	h1 {
+		margin: 0 0 0.625rem;
 		font-family: var(--font-heading);
-		font-size: 1.5rem;
-		line-height: 1.25;
+		font-size: 1.75rem;
+		line-height: 1.2;
+	}
+
+	.dish-target {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.35rem;
+		margin: 0 0 0.75rem;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		background: var(--color-chip);
+		font-size: 0.9375rem;
+		color: var(--color-ink);
+	}
+
+	.dish-target-label {
+		color: var(--color-muted);
 	}
 
 	.intro {

@@ -4,11 +4,16 @@
  *
  * Without JavaScript (RF-18), the interactive panel stays hidden and `<noscript>` shows a
  * discreet note while the full dish listing remains visible. With JavaScript, the script
- * reveals the panel, restores filters from `window.location.search`, toggles `hidden` on
- * `#dish-grid > li[data-dish-id]`, and syncs the URL via `history.replaceState` with zero
- * network requests, cookies, or web storage.
+ * reveals the compact toolbar, restores filters from `window.location.search`, toggles
+ * `hidden` on `#dish-grid > li[data-dish-id]`, and syncs the URL via `history.replaceState`
+ * with zero network requests, cookies, or web storage.
  */
-import { formatResultCount, type FilterableDish, type SelectableIngredient } from '../lib/filters';
+import {
+	formatResultCount,
+	normalizeSearchText,
+	type FilterableDish,
+	type SelectableIngredient,
+} from '../lib/filters';
 import { DISH_TAG_LABELS, DISH_TAGS } from '../lib/tags';
 
 interface Props {
@@ -32,22 +37,64 @@ const serializedData = JSON.stringify({
 	</p>
 </noscript>
 
-<section class="filters-panel" aria-label="Búsqueda y filtros del catálogo" data-catalog-filters hidden>
+<section class="catalog-filters" aria-label="Búsqueda y filtros del catálogo" data-catalog-filters hidden>
 	<form class="filters-form" data-filters-form>
-		<div class="search-field">
-			<label for="filter-query">Buscar plato</label>
-			<input
-				id="filter-query"
-				name="q"
-				type="search"
-				placeholder="Nombre, descripción o restaurante…"
-				autocomplete="off"
-			/>
+		<div class="toolbar">
+			<div class="search-box">
+				<label for="filter-query" class="visually-hidden">Buscar plato</label>
+				<svg
+					class="search-icon"
+					viewBox="0 0 20 20"
+					width="18"
+					height="18"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.8"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<circle cx="9" cy="9" r="6"></circle>
+					<path d="m13.5 13.5 4 4"></path>
+				</svg>
+				<input
+					id="filter-query"
+					name="q"
+					type="search"
+					placeholder="Buscar plato por nombre, descripción o restaurante…"
+					autocomplete="off"
+				/>
+			</div>
+
+			<button
+				type="button"
+				class="filters-toggle"
+				aria-expanded="false"
+				aria-controls="advanced-filters-panel"
+				data-advanced-toggle
+			>
+				<svg
+					class="toggle-icon"
+					viewBox="0 0 20 20"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M3 5h14M6 10h8M8.5 15h3"></path>
+				</svg>
+				<span>Filtros</span>
+				<span class="toggle-badge" data-advanced-badge hidden></span>
+			</button>
 		</div>
 
-		<fieldset class="filter-group">
-			<legend>Temáticas</legend>
-			<div class="pill-list">
+		<fieldset class="tags-fieldset">
+			<legend class="visually-hidden">Temáticas</legend>
+			<div class="pill-list pill-list--tags">
 				{
 					DISH_TAGS.map((tag) => (
 						<label class="pill-option">
@@ -59,103 +106,213 @@ const serializedData = JSON.stringify({
 			</div>
 		</fieldset>
 
-		{
-			ingredients.length > 0 && (
-				<details class="filter-details" data-ingredients-details>
-					<summary>
-						<span>Ingredientes</span>
-						<span class="summary-badge" data-ingredients-badge hidden />
-					</summary>
-					<div class="ingredients-body">
-						<fieldset class="filter-group">
-							<legend>Incluir ingredientes (alguno)</legend>
-							<div class="pill-list">
+		<div id="advanced-filters-panel" class="advanced-panel" data-advanced-panel hidden>
+			<fieldset class="panel-section">
+				<legend class="panel-heading">Macros por 100 g</legend>
+				<div class="macros-grid">
+					<div class="number-field">
+						<label for="filter-max-kcal">
+							<span class="field-title">Calorías máx.</span>
+							<span class="field-unit">kcal / 100 g</span>
+						</label>
+						<input
+							id="filter-max-kcal"
+							name="maxKcal"
+							type="number"
+							min="0"
+							step="any"
+							inputmode="decimal"
+							placeholder="ej. 150"
+						/>
+					</div>
+					<div class="number-field">
+						<label for="filter-min-protein">
+							<span class="field-title">Proteína mín.</span>
+							<span class="field-unit">g / 100 g</span>
+						</label>
+						<input
+							id="filter-min-protein"
+							name="minProteina"
+							type="number"
+							min="0"
+							step="any"
+							inputmode="decimal"
+							placeholder="ej. 15"
+						/>
+					</div>
+					<div class="number-field">
+						<label for="filter-max-carbs">
+							<span class="field-title">Hidratos máx.</span>
+							<span class="field-unit">g / 100 g</span>
+						</label>
+						<input
+							id="filter-max-carbs"
+							name="maxHidratos"
+							type="number"
+							min="0"
+							step="any"
+							inputmode="decimal"
+							placeholder="ej. 20"
+						/>
+					</div>
+					<div class="number-field">
+						<label for="filter-max-fat">
+							<span class="field-title">Grasa máx.</span>
+							<span class="field-unit">g / 100 g</span>
+						</label>
+						<input
+							id="filter-max-fat"
+							name="maxGrasa"
+							type="number"
+							min="0"
+							step="any"
+							inputmode="decimal"
+							placeholder="ej. 10"
+						/>
+					</div>
+				</div>
+			</fieldset>
+
+			{
+				ingredients.length > 0 && (
+					<div class="panel-section panel-section--ingredients">
+						<div class="ingredients-header">
+							<span class="panel-heading" id="ingredients-heading">
+								Ingredientes
+							</span>
+							<div class="ing-tabs" role="tablist" aria-labelledby="ingredients-heading">
+								<button
+									type="button"
+									role="tab"
+									id="tab-include"
+									class="ing-tab"
+									aria-selected="true"
+									aria-controls="panel-include"
+									tabindex="0"
+									data-ing-tab="include"
+								>
+									<span>Incluir</span>
+									<span class="tab-badge" data-include-badge hidden />
+								</button>
+								<button
+									type="button"
+									role="tab"
+									id="tab-exclude"
+									class="ing-tab"
+									aria-selected="false"
+									aria-controls="panel-exclude"
+									tabindex="-1"
+									data-ing-tab="exclude"
+								>
+									<span>Excluir</span>
+									<span class="tab-badge tab-badge--exclude" data-exclude-badge hidden />
+								</button>
+							</div>
+						</div>
+
+						<div class="ingredient-search-box">
+							<label for="filter-ingredient-search" class="visually-hidden">
+								Filtrar ingredientes
+							</label>
+							<svg
+								class="search-icon search-icon--sm"
+								viewBox="0 0 20 20"
+								width="15"
+								height="15"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<circle cx="9" cy="9" r="6" />
+								<path d="m13.5 13.5 4 4" />
+							</svg>
+							<input
+								id="filter-ingredient-search"
+								type="search"
+								placeholder="Filtrar ingredientes…"
+								autocomplete="off"
+								data-ingredient-search
+							/>
+						</div>
+
+						<div
+							id="panel-include"
+							role="tabpanel"
+							aria-labelledby="tab-include"
+							class="ing-tabpanel"
+							data-ing-panel="include"
+						>
+							<div class="pill-list pill-list--ingredients" data-ing-list="include">
 								{ingredients.map((ingredient) => (
-									<label class="pill-option pill-option--compact">
-										<input type="checkbox" name="incluir" value={ingredient.id} />
+									<label
+										class="pill-option pill-option--compact"
+										data-ing-search={normalizeSearchText(ingredient.label)}
+									>
+										<input
+											type="checkbox"
+											name="incluir"
+											value={ingredient.id}
+											data-label={ingredient.label}
+										/>
 										<span>{ingredient.label}</span>
 									</label>
 								))}
 							</div>
-						</fieldset>
+							<p class="ing-empty" data-ing-empty="include" hidden>
+								Ningún ingrediente coincide con la búsqueda.
+							</p>
+						</div>
 
-						<fieldset class="filter-group">
-							<legend>Excluir ingredientes (ninguno)</legend>
+						<div
+							id="panel-exclude"
+							role="tabpanel"
+							aria-labelledby="tab-exclude"
+							class="ing-tabpanel"
+							data-ing-panel="exclude"
+							hidden
+						>
 							<p class="allergen-note">
 								Filtra por los ingredientes listados en la receta y no sustituye una verificación
 								médica de alérgenos o trazas.
 							</p>
-							<div class="pill-list">
+							<div class="pill-list pill-list--ingredients" data-ing-list="exclude">
 								{ingredients.map((ingredient) => (
-									<label class="pill-option pill-option--compact pill-option--exclude">
-										<input type="checkbox" name="excluir" value={ingredient.id} />
+									<label
+										class="pill-option pill-option--compact pill-option--exclude"
+										data-ing-search={normalizeSearchText(ingredient.label)}
+									>
+										<input
+											type="checkbox"
+											name="excluir"
+											value={ingredient.id}
+											data-label={ingredient.label}
+										/>
 										<span>{ingredient.label}</span>
 									</label>
 								))}
 							</div>
-						</fieldset>
+							<p class="ing-empty" data-ing-empty="exclude" hidden>
+								Ningún ingrediente coincide con la búsqueda.
+							</p>
+						</div>
 					</div>
-				</details>
-			)
-		}
-
-		<fieldset class="filter-group">
-			<legend>Macros por 100 g</legend>
-			<div class="macros-grid">
-				<div class="number-field">
-					<label for="filter-max-kcal">Calorías máx. (kcal / 100 g)</label>
-					<input
-						id="filter-max-kcal"
-						name="maxKcal"
-						type="number"
-						min="0"
-						step="any"
-						inputmode="decimal"
-					/>
-				</div>
-				<div class="number-field">
-					<label for="filter-min-protein">Proteína mín. (g / 100 g)</label>
-					<input
-						id="filter-min-protein"
-						name="minProteina"
-						type="number"
-						min="0"
-						step="any"
-						inputmode="decimal"
-					/>
-				</div>
-				<div class="number-field">
-					<label for="filter-max-carbs">Hidratos máx. (g / 100 g)</label>
-					<input
-						id="filter-max-carbs"
-						name="maxHidratos"
-						type="number"
-						min="0"
-						step="any"
-						inputmode="decimal"
-					/>
-				</div>
-				<div class="number-field">
-					<label for="filter-max-fat">Grasa máx. (g / 100 g)</label>
-					<input
-						id="filter-max-fat"
-						name="maxGrasa"
-						type="number"
-						min="0"
-						step="any"
-						inputmode="decimal"
-					/>
-				</div>
-			</div>
-		</fieldset>
-
-		<div class="action-bar">
-			<p class="result-count" aria-live="polite" data-result-count>{initialCountText}</p>
-			<button type="button" class="clear-btn" data-clear-filters data-action-clear hidden>
-				Limpiar filtros
-			</button>
+				)
+			}
 		</div>
 	</form>
+
+	<div class="status-bar">
+		<p class="result-count" aria-live="polite" data-result-count>{initialCountText}</p>
+		<div class="active-filters-row" data-active-filters-row hidden>
+			<div class="active-chips" data-active-chips></div>
+			<button type="button" class="clear-all-btn" data-clear-filters data-action-clear>
+				Limpiar todo
+			</button>
+		</div>
+	</div>
 </section>
 
 <div class="empty-results" role="status" data-empty-results hidden>
@@ -171,17 +328,20 @@ const serializedData = JSON.stringify({
 		filterDishIds,
 		formatResultCount,
 		hasActiveFilters,
+		normalizeSearchText,
 		parseFilterParams,
 		serializeFilterParams,
 		type FilterState,
 		type FilterableDish,
 	} from '../lib/filters';
-	import { DISH_TAGS, type DishTag } from '../lib/tags';
+	import { DISH_TAG_LABELS, DISH_TAGS, type DishTag } from '../lib/tags';
 
 	type SerializedPayload = {
 		dishes: FilterableDish[];
 		validIngredients: string[];
 	};
+
+	type IngredientTab = 'include' | 'exclude';
 
 	function readNumberInput(input: HTMLInputElement | null): number | undefined {
 		if (!input) return undefined;
@@ -189,6 +349,15 @@ const serializedData = JSON.stringify({
 		if (raw === '') return undefined;
 		const value = Number(raw);
 		return Number.isFinite(value) && value >= 0 ? value : undefined;
+	}
+
+	function countAdvancedFilters(state: Readonly<FilterState>): number {
+		let count = state.includeIngredients.length + state.excludeIngredients.length;
+		if (state.maxKcal !== undefined) count += 1;
+		if (state.minProtein !== undefined) count += 1;
+		if (state.maxCarbs !== undefined) count += 1;
+		if (state.maxFat !== undefined) count += 1;
+		return count;
 	}
 
 	function initCatalogFilters(): void {
@@ -214,13 +383,64 @@ const serializedData = JSON.stringify({
 		const tagInputs = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="tematica"]'));
 		const includeInputs = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="incluir"]'));
 		const excludeInputs = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="excluir"]'));
-		const ingredientsDetails = panel.querySelector<HTMLDetailsElement>('[data-ingredients-details]');
-		const ingredientsBadge = panel.querySelector<HTMLElement>('[data-ingredients-badge]');
+
+		const advancedToggle = panel.querySelector<HTMLButtonElement>('[data-advanced-toggle]');
+		const advancedPanel = panel.querySelector<HTMLElement>('[data-advanced-panel]');
+		const advancedBadge = panel.querySelector<HTMLElement>('[data-advanced-badge]');
+
+		const ingTabs = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-ing-tab]'));
+		const ingPanels = Array.from(panel.querySelectorAll<HTMLElement>('[data-ing-panel]'));
+		const includeBadge = panel.querySelector<HTMLElement>('[data-include-badge]');
+		const excludeBadge = panel.querySelector<HTMLElement>('[data-exclude-badge]');
+		const ingSearchInput = panel.querySelector<HTMLInputElement>('[data-ingredient-search]');
+
 		const resultCountEl = panel.querySelector<HTMLElement>('[data-result-count]');
-		const actionClearBtn = panel.querySelector<HTMLButtonElement>('[data-action-clear]');
+		const activeFiltersRow = panel.querySelector<HTMLElement>('[data-active-filters-row]');
+		const activeChipsEl = panel.querySelector<HTMLElement>('[data-active-chips]');
 		const emptyResultsEl = document.querySelector<HTMLElement>('[data-empty-results]');
 		const clearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-clear-filters]'));
 		const dishItems = Array.from(grid.querySelectorAll<HTMLLIElement>(':scope > li[data-dish-id]'));
+
+		const ingredientLabelById = new Map<string, string>();
+		for (const input of includeInputs) {
+			ingredientLabelById.set(input.value, input.dataset.label ?? input.value);
+		}
+
+		const setAdvancedOpen = (open: boolean): void => {
+			if (!advancedPanel || !advancedToggle) return;
+			advancedPanel.hidden = !open;
+			advancedToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+		};
+
+		const setActiveIngredientTab = (tabName: IngredientTab): void => {
+			for (const tab of ingTabs) {
+				const selected = tab.dataset.ingTab === tabName;
+				tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+				tab.tabIndex = selected ? 0 : -1;
+			}
+			for (const tabPanel of ingPanels) {
+				tabPanel.hidden = tabPanel.dataset.ingPanel !== tabName;
+			}
+		};
+
+		const filterIngredientPills = (rawSearch: string): void => {
+			const normalized = normalizeSearchText(rawSearch);
+			for (const listName of ['include', 'exclude'] as const) {
+				const listEl = panel.querySelector<HTMLElement>(`[data-ing-list="${listName}"]`);
+				const emptyEl = panel.querySelector<HTMLElement>(`[data-ing-empty="${listName}"]`);
+				if (!listEl) continue;
+
+				const labels = Array.from(listEl.querySelectorAll<HTMLLabelElement>('[data-ing-search]'));
+				let visibleCount = 0;
+				for (const label of labels) {
+					const haystack = label.dataset.ingSearch ?? '';
+					const matches = normalized === '' || haystack.includes(normalized);
+					label.hidden = !matches;
+					if (matches) visibleCount += 1;
+				}
+				if (emptyEl) emptyEl.hidden = visibleCount > 0;
+			}
+		};
 
 		const readStateFromControls = (): FilterState => {
 			const state: FilterState = {
@@ -263,6 +483,138 @@ const serializedData = JSON.stringify({
 			if (maxFatInput) maxFatInput.value = state.maxFat !== undefined ? String(state.maxFat) : '';
 		};
 
+		const createChipButton = (
+			text: string,
+			ariaLabel: string,
+			variant: 'default' | 'exclude',
+			onRemove: () => void,
+		): HTMLButtonElement => {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = variant === 'exclude' ? 'active-chip active-chip--exclude' : 'active-chip';
+			btn.setAttribute('aria-label', ariaLabel);
+
+			const labelSpan = document.createElement('span');
+			labelSpan.textContent = text;
+			const closeSpan = document.createElement('span');
+			closeSpan.className = 'active-chip__x';
+			closeSpan.setAttribute('aria-hidden', 'true');
+			closeSpan.textContent = '×';
+
+			btn.append(labelSpan, closeSpan);
+			btn.addEventListener('click', onRemove);
+			return btn;
+		};
+
+		const renderActiveChips = (state: Readonly<FilterState>): void => {
+			if (!activeChipsEl || !activeFiltersRow) return;
+			activeChipsEl.textContent = '';
+
+			const chips: HTMLButtonElement[] = [];
+
+			const trimmedQuery = state.query.trim();
+			if (trimmedQuery !== '') {
+				chips.push(
+					createChipButton(`“${trimmedQuery}”`, `Quitar búsqueda ${trimmedQuery}`, 'default', () => {
+						if (queryInput) queryInput.value = '';
+						onControlChange();
+					}),
+				);
+			}
+
+			for (const tag of state.tags) {
+				const label = DISH_TAG_LABELS[tag];
+				chips.push(
+					createChipButton(label, `Quitar temática ${label}`, 'default', () => {
+						const input = tagInputs.find((el) => el.value === tag);
+						if (input) input.checked = false;
+						onControlChange();
+					}),
+				);
+			}
+
+			for (const id of state.includeIngredients) {
+				const label = ingredientLabelById.get(id) ?? id;
+				chips.push(
+					createChipButton(`Con: ${label}`, `Quitar filtro incluir ${label}`, 'default', () => {
+						const input = includeInputs.find((el) => el.value === id);
+						if (input) input.checked = false;
+						onControlChange();
+					}),
+				);
+			}
+
+			for (const id of state.excludeIngredients) {
+				const label = ingredientLabelById.get(id) ?? id;
+				chips.push(
+					createChipButton(`Sin: ${label}`, `Quitar filtro excluir ${label}`, 'exclude', () => {
+						const input = excludeInputs.find((el) => el.value === id);
+						if (input) input.checked = false;
+						onControlChange();
+					}),
+				);
+			}
+
+			if (state.maxKcal !== undefined) {
+				chips.push(
+					createChipButton(
+						`≤ ${state.maxKcal} kcal/100 g`,
+						`Quitar límite de calorías máximas (${state.maxKcal} kcal por 100 g)`,
+						'default',
+						() => {
+							if (maxKcalInput) maxKcalInput.value = '';
+							onControlChange();
+						},
+					),
+				);
+			}
+
+			if (state.minProtein !== undefined) {
+				chips.push(
+					createChipButton(
+						`≥ ${state.minProtein} g prot/100 g`,
+						`Quitar límite de proteína mínima (${state.minProtein} g por 100 g)`,
+						'default',
+						() => {
+							if (minProteinInput) minProteinInput.value = '';
+							onControlChange();
+						},
+					),
+				);
+			}
+
+			if (state.maxCarbs !== undefined) {
+				chips.push(
+					createChipButton(
+						`≤ ${state.maxCarbs} g hidratos/100 g`,
+						`Quitar límite de hidratos máximos (${state.maxCarbs} g por 100 g)`,
+						'default',
+						() => {
+							if (maxCarbsInput) maxCarbsInput.value = '';
+							onControlChange();
+						},
+					),
+				);
+			}
+
+			if (state.maxFat !== undefined) {
+				chips.push(
+					createChipButton(
+						`≤ ${state.maxFat} g grasa/100 g`,
+						`Quitar límite de grasa máxima (${state.maxFat} g por 100 g)`,
+						'default',
+						() => {
+							if (maxFatInput) maxFatInput.value = '';
+							onControlChange();
+						},
+					),
+				);
+			}
+
+			for (const chip of chips) activeChipsEl.append(chip);
+			activeFiltersRow.hidden = chips.length === 0;
+		};
+
 		const applyState = (state: Readonly<FilterState>, options: { syncUrl: boolean }): void => {
 			const matchingIds = new Set(filterDishIds(dishes, state));
 			const active = hasActiveFilters(state);
@@ -277,13 +629,28 @@ const serializedData = JSON.stringify({
 			if (resultCountEl) {
 				resultCountEl.textContent = formatResultCount(matchingIds.size, dishes.length, active);
 			}
-			if (actionClearBtn) actionClearBtn.hidden = !active;
 
-			if (ingredientsBadge) {
-				const selectedCount = state.includeIngredients.length + state.excludeIngredients.length;
-				ingredientsBadge.hidden = selectedCount === 0;
-				ingredientsBadge.textContent = selectedCount > 0 ? String(selectedCount) : '';
+			const advancedCount = countAdvancedFilters(state);
+			if (advancedBadge) {
+				advancedBadge.hidden = advancedCount === 0;
+				advancedBadge.textContent = advancedCount > 0 ? `(${advancedCount})` : '';
 			}
+			if (advancedToggle) {
+				advancedToggle.dataset.hasActive = advancedCount > 0 ? 'true' : 'false';
+			}
+
+			if (includeBadge) {
+				const count = state.includeIngredients.length;
+				includeBadge.hidden = count === 0;
+				includeBadge.textContent = count > 0 ? String(count) : '';
+			}
+			if (excludeBadge) {
+				const count = state.excludeIngredients.length;
+				excludeBadge.hidden = count === 0;
+				excludeBadge.textContent = count > 0 ? String(count) : '';
+			}
+
+			renderActiveChips(state);
 
 			if (options.syncUrl) {
 				const params = serializeFilterParams(state);
@@ -301,6 +668,46 @@ const serializedData = JSON.stringify({
 			event.preventDefault();
 		});
 
+		advancedToggle?.addEventListener('click', () => {
+			const isOpen = advancedToggle.getAttribute('aria-expanded') === 'true';
+			setAdvancedOpen(!isOpen);
+		});
+
+		for (const tab of ingTabs) {
+			tab.addEventListener('click', () => {
+				const tabName = tab.dataset.ingTab as IngredientTab | undefined;
+				if (tabName) setActiveIngredientTab(tabName);
+			});
+
+			tab.addEventListener('keydown', (event) => {
+				if (
+					event.key !== 'ArrowLeft' &&
+					event.key !== 'ArrowRight' &&
+					event.key !== 'Home' &&
+					event.key !== 'End'
+				) {
+					return;
+				}
+				event.preventDefault();
+				const currentIndex = ingTabs.indexOf(tab);
+				let nextIndex = currentIndex;
+				if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % ingTabs.length;
+				if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + ingTabs.length) % ingTabs.length;
+				if (event.key === 'Home') nextIndex = 0;
+				if (event.key === 'End') nextIndex = ingTabs.length - 1;
+				const nextTab = ingTabs[nextIndex];
+				const nextName = nextTab?.dataset.ingTab as IngredientTab | undefined;
+				if (nextTab && nextName) {
+					setActiveIngredientTab(nextName);
+					nextTab.focus();
+				}
+			});
+		}
+
+		ingSearchInput?.addEventListener('input', () => {
+			filterIngredientPills(ingSearchInput.value);
+		});
+
 		for (const input of [queryInput, maxKcalInput, minProteinInput, maxCarbsInput, maxFatInput]) {
 			input?.addEventListener('input', onControlChange);
 		}
@@ -312,6 +719,10 @@ const serializedData = JSON.stringify({
 		for (const button of clearButtons) {
 			button.addEventListener('click', () => {
 				syncControlsFromState(EMPTY_FILTER_STATE);
+				if (ingSearchInput && ingSearchInput.value !== '') {
+					ingSearchInput.value = '';
+					filterIngredientPills('');
+				}
 				applyState(EMPTY_FILTER_STATE, { syncUrl: true });
 				queryInput?.focus();
 			});
@@ -323,11 +734,12 @@ const serializedData = JSON.stringify({
 		});
 
 		syncControlsFromState(initialState);
-		if (
-			ingredientsDetails &&
-			(initialState.includeIngredients.length > 0 || initialState.excludeIngredients.length > 0)
-		) {
-			ingredientsDetails.open = true;
+
+		if (countAdvancedFilters(initialState) > 0) {
+			setAdvancedOpen(true);
+			if (initialState.excludeIngredients.length > 0 && initialState.includeIngredients.length === 0) {
+				setActiveIngredientTab('exclude');
+			}
 		}
 
 		panel.hidden = false;
@@ -348,76 +760,144 @@ const serializedData = JSON.stringify({
 		font-size: 0.9375rem;
 	}
 
-	.filters-panel {
-		margin: 0 0 1.5rem;
-		padding: 1rem;
-		border: 1px solid var(--color-border);
-		border-radius: 0.75rem;
-		background: var(--color-surface);
+	.catalog-filters {
+		margin: 0 0 1rem;
 	}
 
-	.filters-panel[hidden],
+	.catalog-filters[hidden],
+	.advanced-panel[hidden],
 	.empty-results[hidden],
-	.clear-btn[hidden],
-	.summary-badge[hidden] {
+	.active-filters-row[hidden],
+	.toggle-badge[hidden],
+	.tab-badge[hidden],
+	.ing-tabpanel[hidden],
+	.ing-empty[hidden],
+	.pill-option[hidden] {
 		display: none;
 	}
 
 	.filters-form {
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
+		gap: 0.75rem;
 	}
 
-	.search-field {
+	/* Row 1: compact horizontal toolbar */
+	.toolbar {
 		display: flex;
-		flex-direction: column;
-		gap: 0.375rem;
+		align-items: stretch;
+		gap: 0.5rem;
+		min-width: 0;
 	}
 
-	.search-field label,
-	.filter-group legend {
-		font-weight: 600;
-		font-size: 0.9375rem;
-		color: var(--color-ink);
+	.search-box {
+		position: relative;
+		flex: 1 1 0;
+		min-width: 0;
 	}
 
-	.search-field input,
-	.number-field input {
+	.search-icon {
+		position: absolute;
+		left: 0.8rem;
+		top: 50%;
+		transform: translateY(-50%);
+		color: var(--color-muted);
+		pointer-events: none;
+	}
+
+	.search-icon--sm {
+		left: 0.7rem;
+	}
+
+	.search-box input {
 		width: 100%;
 		min-width: 0;
-		padding: 0.55rem 0.75rem;
+		min-height: 2.75rem;
+		padding: 0.55rem 0.85rem 0.55rem 2.45rem;
 		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		background: var(--color-bg);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
 		color: var(--color-ink);
 		font: inherit;
-		font-size: 1rem;
+		font-size: 0.9375rem;
+		transition:
+			border-color 0.15s ease,
+			box-shadow 0.15s ease;
 	}
 
-	.search-field input:focus-visible,
+	.search-box input::placeholder,
+	.ingredient-search-box input::placeholder,
+	.number-field input::placeholder {
+		color: var(--color-muted);
+		opacity: 0.8;
+	}
+
+	.search-box input:focus-visible,
+	.ingredient-search-box input:focus-visible,
 	.number-field input:focus-visible {
 		outline: 3px solid var(--color-accent);
 		outline-offset: 1px;
 		border-color: var(--color-accent);
 	}
 
-	.filter-group {
+	.filters-toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		flex-shrink: 0;
+		min-height: 2.75rem;
+		padding: 0.5rem 0.95rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			border-color 0.15s ease,
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.filters-toggle:hover {
+		border-color: var(--color-accent);
+		color: var(--color-accent);
+	}
+
+	.filters-toggle[aria-expanded='true'],
+	.filters-toggle[data-has-active='true'] {
+		border-color: var(--color-accent);
+		background: var(--color-chip);
+		color: var(--color-accent);
+	}
+
+	.filters-toggle:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.toggle-badge {
+		font-size: 0.8125rem;
+		font-weight: 700;
+		color: var(--color-accent);
+	}
+
+	/* Row 2: Temáticas pills */
+	.tags-fieldset {
 		margin: 0;
 		padding: 0;
 		border: 0;
 		min-width: 0;
 	}
 
-	.filter-group legend {
-		padding: 0;
-		margin-bottom: 0.5rem;
-	}
-
 	.pill-list {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.45rem;
+		gap: 0.4rem;
 	}
 
 	.pill-option {
@@ -438,12 +918,13 @@ const serializedData = JSON.stringify({
 
 	.pill-option span {
 		display: inline-block;
-		padding: 0.3rem 0.75rem;
+		padding: 0.32rem 0.8rem;
 		border: 1px solid var(--color-border);
 		border-radius: 999px;
-		background: var(--color-bg);
+		background: var(--color-surface);
 		color: var(--color-ink);
 		font-size: 0.875rem;
+		font-weight: 500;
 		line-height: 1.3;
 		transition:
 			background-color 0.15s ease,
@@ -453,11 +934,14 @@ const serializedData = JSON.stringify({
 
 	.pill-option--compact span {
 		padding: 0.25rem 0.65rem;
+		background: var(--color-bg);
 		font-size: 0.8125rem;
+		font-weight: 400;
 	}
 
 	.pill-option:hover span {
 		border-color: var(--color-accent);
+		background: var(--color-chip);
 	}
 
 	.pill-option input:checked + span {
@@ -477,95 +961,205 @@ const serializedData = JSON.stringify({
 		outline-offset: 2px;
 	}
 
-	.filter-details {
-		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		background: var(--color-bg);
-		padding: 0.625rem 0.875rem;
-	}
-
-	.filter-details summary {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		cursor: pointer;
-		font-weight: 600;
-		font-size: 0.9375rem;
-		color: var(--color-ink);
-	}
-
-	.filter-details summary:focus-visible {
-		outline: 3px solid var(--color-accent);
-		outline-offset: 2px;
-		border-radius: 0.25rem;
-	}
-
-	.summary-badge {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 1.35rem;
-		padding: 0.05rem 0.45rem;
-		border-radius: 999px;
-		background: var(--color-accent);
-		color: #ffffff;
-		font-size: 0.75rem;
-		font-weight: 700;
-		line-height: 1.3;
-	}
-
-	.ingredients-body {
+	/* Collapsible advanced filters panel */
+	.advanced-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
-		margin-top: 0.875rem;
-		padding-top: 0.875rem;
+		gap: 1.125rem;
+		padding: 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+		box-shadow: 0 2px 8px rgba(31, 42, 36, 0.04);
+	}
+
+	.panel-section {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+
+	.panel-section--ingredients {
+		padding-top: 1rem;
 		border-top: 1px solid var(--color-border);
 	}
 
-	.ingredients-body .pill-option span {
-		background: var(--color-surface);
-	}
-
-	.ingredients-body .pill-option input:checked + span {
-		background: var(--color-accent);
-	}
-
-	.ingredients-body .pill-option--exclude input:checked + span {
-		background: var(--color-ink);
-	}
-
-	.allergen-note {
+	.panel-heading {
+		display: block;
+		padding: 0;
 		margin: 0 0 0.625rem;
-		color: var(--color-muted);
-		font-size: 0.8125rem;
-		line-height: 1.45;
+		font-size: 0.875rem;
+		font-weight: 700;
+		letter-spacing: 0.01em;
+		color: var(--color-ink);
 	}
 
+	/* Macros responsive grid: 2 cols mobile, 4 cols desktop */
 	.macros-grid {
 		display: grid;
-		grid-template-columns: 1fr;
-		gap: 0.75rem;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.625rem;
 	}
 
 	.number-field {
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
+		gap: 0.3rem;
 		min-width: 0;
 	}
 
 	.number-field label {
-		font-size: 0.875rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.05rem;
+		line-height: 1.25;
+	}
+
+	.field-title {
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: var(--color-ink);
+	}
+
+	.field-unit {
+		font-size: 0.75rem;
 		color: var(--color-muted);
 	}
 
-	.action-bar {
+	.number-field input {
+		width: 100%;
+		min-width: 0;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 0.9375rem;
+	}
+
+	/* Ingredients tabs + quick filter */
+	.ingredients-header {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 0.5rem;
+		margin-bottom: 0.625rem;
+	}
+
+	.ingredients-header .panel-heading {
+		margin: 0;
+	}
+
+	.ing-tabs {
+		display: inline-flex;
+		padding: 0.2rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		background: var(--color-bg);
+		gap: 0.2rem;
+	}
+
+	.ing-tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.28rem 0.75rem;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--color-muted);
+		font: inherit;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background-color 0.15s ease,
+			color 0.15s ease,
+			box-shadow 0.15s ease;
+	}
+
+	.ing-tab:hover {
+		color: var(--color-ink);
+	}
+
+	.ing-tab[aria-selected='true'] {
+		background: var(--color-surface);
+		color: var(--color-ink);
+		box-shadow: 0 1px 2px rgba(31, 42, 36, 0.08);
+	}
+
+	.ing-tab:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 1px;
+	}
+
+	.tab-badge {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 1.15rem;
+		padding: 0 0.35rem;
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font-size: 0.7rem;
+		font-weight: 700;
+		line-height: 1.45;
+	}
+
+	.tab-badge--exclude {
+		background: var(--color-ink);
+	}
+
+	.ingredient-search-box {
+		position: relative;
+		margin-bottom: 0.65rem;
+	}
+
+	.ingredient-search-box input {
+		width: 100%;
+		min-width: 0;
+		padding: 0.42rem 0.75rem 0.42rem 2.1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 0.875rem;
+	}
+
+	.allergen-note {
+		margin: 0 0 0.625rem;
+		padding: 0.45rem 0.65rem;
+		border-left: 3px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-bg);
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		line-height: 1.45;
+	}
+
+	.pill-list--ingredients {
+		max-height: 12rem;
+		overflow-y: auto;
+		padding: 0.2rem 0.15rem;
+	}
+
+	.ing-empty {
+		margin: 0.25rem 0 0;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+	}
+
+	/* Result count + active filter chips bar */
+	.status-bar {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		margin-top: 0.85rem;
 		padding-top: 0.75rem;
 		border-top: 1px solid var(--color-border);
 	}
@@ -573,8 +1167,86 @@ const serializedData = JSON.stringify({
 	.result-count {
 		margin: 0;
 		color: var(--color-muted);
-		font-size: 0.9375rem;
+		font-size: 0.875rem;
 		font-weight: 500;
+	}
+
+	.active-filters-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.active-chips {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.active-chips :global(.active-chip) {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		max-width: 100%;
+		padding: 0.22rem 0.6rem;
+		border: 1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+		border-radius: 999px;
+		background: var(--color-chip);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 0.8125rem;
+		font-weight: 500;
+		line-height: 1.3;
+		cursor: pointer;
+		transition:
+			border-color 0.15s ease,
+			background-color 0.15s ease;
+	}
+
+	.active-chips :global(.active-chip:hover) {
+		border-color: var(--color-accent);
+		background: var(--color-surface);
+	}
+
+	.active-chips :global(.active-chip--exclude) {
+		border-color: color-mix(in srgb, var(--color-ink) 35%, var(--color-border));
+		background: var(--color-surface);
+	}
+
+	.active-chips :global(.active-chip:focus-visible) {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.active-chips :global(.active-chip__x) {
+		font-size: 1rem;
+		line-height: 1;
+		color: var(--color-muted);
+	}
+
+	.clear-all-btn {
+		padding: 0.22rem 0.6rem;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--color-accent);
+		font: inherit;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 2px;
+		cursor: pointer;
+	}
+
+	.clear-all-btn:hover {
+		color: var(--color-ink);
+	}
+
+	.clear-all-btn:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
 	}
 
 	.clear-btn {
@@ -621,21 +1293,21 @@ const serializedData = JSON.stringify({
 		font-size: 1rem;
 	}
 
-	@media (min-width: 30rem) {
-		.macros-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-
 	@media (min-width: 48rem) {
-		.filters-panel {
+		.advanced-panel {
 			padding: 1.25rem;
 		}
-	}
 
-	@media (min-width: 56rem) {
 		.macros-grid {
 			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0.75rem;
+		}
+
+		.status-bar {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
 		}
 	}
 </style>

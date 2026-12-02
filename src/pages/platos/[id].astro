@@ -17,7 +17,6 @@ import DraftBadge from '../../components/DraftBadge.astro';
 import IngredientList from '../../components/IngredientList.astro';
 import MacrosPanel from '../../components/MacrosPanel.astro';
 import ServingsSelector from '../../components/ServingsSelector.astro';
-import VideoSubmissionForm from '../../components/VideoSubmissionForm.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getDish, getVisibleDishes } from '../../data/catalog';
 
@@ -95,7 +94,19 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		}
 
 		<CreatorVideos videos={dish.videos ?? []} />
-		{!isDraft && <VideoSubmissionForm dishId={dish.id} dishName={name} />}
+		{
+			!isDraft && (
+				<section class="propose-video" aria-labelledby="proponer-video-cta">
+					<div class="propose-copy">
+						<h2 id="proponer-video-cta">¿Conoces un buen vídeo de este plato?</h2>
+						<p>Puedes proponer un vídeo de YouTube, TikTok o Instagram para revisión manual.</p>
+					</div>
+					<a class="propose-btn" href={`/enviar-video?plato=${encodeURIComponent(dish.id)}`}>
+						Proponer un vídeo
+					</a>
+				</section>
+			)
+		}
 	</article>
 </Layout>
 
@@ -202,9 +213,72 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		font-weight: 700;
 	}
 
+	.propose-video {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1rem;
+		margin-top: 2rem;
+		padding: 1.25rem 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	.propose-copy {
+		min-width: 0;
+	}
+
+	.propose-video h2 {
+		margin: 0 0 0.25rem;
+		font-family: var(--font-heading);
+		font-size: 1.25rem;
+		line-height: 1.3;
+	}
+
+	.propose-video p {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+
+	.propose-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		padding: 0.625rem 1.25rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.propose-btn:hover {
+		background: #245536;
+		border-color: #245536;
+	}
+
+	.propose-btn:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
 	@media (min-width: 40rem) {
 		.recipe :global(.panel) {
 			padding: 1.5rem;
+		}
+
+		.propose-video {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 1.5rem;
+			padding: 1.25rem 1.5rem;
 		}
 	}
 
