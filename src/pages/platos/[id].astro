@@ -16,8 +16,9 @@ import DishPhoto from '../../components/DishPhoto.astro';
 import DraftBadge from '../../components/DraftBadge.astro';
 import IngredientList from '../../components/IngredientList.astro';
 import MacrosPanel from '../../components/MacrosPanel.astro';
+import VideoSubmissionForm from '../../components/VideoSubmissionForm.astro';
 import Layout from '../../layouts/Layout.astro';
-import { getVisibleDishes } from '../../data/catalog';
+import { getDish, getVisibleDishes } from '../../data/catalog';
 
 export const getStaticPaths = (async () => {
 	const dishes = await getVisibleDishes();
@@ -26,7 +27,9 @@ export const getStaticPaths = (async () => {
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
-const { dish } = Astro.props;
+const dish = import.meta.env.DEV
+	? ((await getDish(Astro.params.id ?? '')) ?? Astro.props.dish)
+	: Astro.props.dish;
 const isDraft = 'isDraft' in dish;
 const name = dish.name ?? '(Sin nombre)';
 // Ingredients and the "Macros por ración" block share the left column on desktop (spec 002, RF-19).
@@ -95,6 +98,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		}
 
 		<CreatorVideos videos={dish.videos ?? []} />
+		{!isDraft && <VideoSubmissionForm dishId={dish.id} dishName={name} />}
 	</article>
 </Layout>
 

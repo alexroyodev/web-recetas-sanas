@@ -1,5 +1,5 @@
 ---
-status: borrador
+status: aprobado
 updated: "2026-11-26"
 ---
 ## Titular de la web

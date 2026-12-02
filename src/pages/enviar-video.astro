@@ -1,0 +1,501 @@
+---
+/**
+ * On-demand endpoint for creator video submissions (spec 005: RF-4b, RF-5–RF-11).
+ *
+ * Accepts POST as `application/x-www-form-urlencoded` / `multipart/form-data` (no-JS and
+ * progressive JS FormData) or `application/json`. Responds with JSON when `Accept` includes
+ * `application/json`, or a full HTML page otherwise so the form works completely without JS.
+ * Private fields (`email`, `note`, `marketingConsent`) are never echoed in JSON responses,
+ * error messages, or confirmation pages (RF-11).
+ */
+import VideoSubmissionForm, { type SubmissionFormValues } from '../components/VideoSubmissionForm.astro';
+import { getPublishedDishIdsAndVideos, type PublishedDishVideoSummary } from '../data/catalog';
+import { getSubmissionsStore, hashClientIp } from '../data/submissions-store';
+import Layout from '../layouts/Layout.astro';
+import {
+	DEFAULT_RATE_LIMIT,
+	evaluateRateLimit,
+	findSubmissionDuplicate,
+	isHoneypotTriggered,
+	validateSubmissionInput,
+	type SubmissionError,
+} from '../lib/submissions';
+import { parseVideoUrl, videoKey } from '../lib/video-url';
+
+export const prerender = false;
+
+const SECURITY_HEADERS: Record<string, string> = {
+	'Cache-Control': 'no-store',
+	'X-Robots-Tag': 'noindex, nofollow',
+};
+
+for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+	Astro.response.headers.set(key, value);
+}
+
+const SUCCESS_MESSAGE =
+	'¡Gracias! Hemos recibido tu propuesta. Queda pendiente de revisión manual antes de publicarse.';
+const UNAVAILABLE_MESSAGE =
+	'El servicio de envío de vídeos no está disponible temporalmente. Inténtalo de nuevo más tarde.';
+const DUPLICATE_PENDING_MESSAGE = 'Este vídeo ya está pendiente de revisión para este plato.';
+
+function jsonResponse(body: Record<string, unknown>, status: number, extraHeaders?: Record<string, string>): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			...SECURITY_HEADERS,
+			'Content-Type': 'application/json; charset=utf-8',
+			...extraHeaders,
+		},
+	});
+}
+
+function getClientIp(request: Request): string {
+	const forwarded = request.headers.get('x-forwarded-for');
+	if (forwarded) {
+		const first = forwarded.split(',')[0]?.trim();
+		if (first) return first;
+	}
+	const realIp = request.headers.get('x-real-ip')?.trim();
+	if (realIp) return realIp;
+	try {
+		return Astro.clientAddress?.trim() || 'unknown';
+	} catch {
+		return 'unknown';
+	}
+}
+
+function asString(value: unknown): string {
+	return typeof value === 'string' ? value : '';
+}
+
+function parseFormBoolean(value: FormDataEntryValue | null): boolean {
+	if (typeof value !== 'string') return false;
+	const normalized = value.trim().toLowerCase();
+	return normalized === '1' || normalized === 'true' || normalized === 'on' || normalized === 'yes';
+}
+
+type ParsedRawSubmission = {
+	payload: Record<string, unknown>;
+	website: unknown;
+	preserved: SubmissionFormValues;
+	dishId: string;
+};
+
+async function parseRequestBody(request: Request): Promise<ParsedRawSubmission | null> {
+	const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
+	if (contentType.includes('application/json')) {
+		let body: unknown;
+		try {
+			body = await request.json();
+		} catch {
+			return null;
+		}
+		if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+			return null;
+		}
+		const obj = body as Record<string, unknown>;
+		const dishId = asString(obj.dishId).trim();
+		return {
+			payload: {
+				dishId: obj.dishId,
+				url: obj.url,
+				creator: obj.creator,
+				profile: obj.profile,
+				email: obj.email,
+				note: obj.note,
+				marketingConsent: obj.marketingConsent ?? false,
+			},
+			website: obj.website,
+			preserved: {
+				url: asString(obj.url),
+				creator: asString(obj.creator),
+				profile: asString(obj.profile),
+				email: asString(obj.email),
+				note: asString(obj.note),
+				marketingConsent: obj.marketingConsent === true,
+			},
+			dishId,
+		};
+	}
+
+	let formData: FormData;
+	try {
+		formData = await request.formData();
+	} catch {
+		return null;
+	}
+
+	const rawDishId = formData.get('dishId');
+	const rawUrl = formData.get('url');
+	const rawCreator = formData.get('creator');
+	const rawProfile = formData.get('profile');
+	const rawEmail = formData.get('email');
+	const rawNote = formData.get('note');
+	const marketingConsent = parseFormBoolean(formData.get('marketingConsent'));
+	const website = formData.get('website');
+
+	const dishId = typeof rawDishId === 'string' ? rawDishId.trim() : '';
+	const url = typeof rawUrl === 'string' ? rawUrl : '';
+	const creator = typeof rawCreator === 'string' ? rawCreator : '';
+	const profile = typeof rawProfile === 'string' ? rawProfile : '';
+	const email = typeof rawEmail === 'string' ? rawEmail : '';
+	const note = typeof rawNote === 'string' ? rawNote : '';
+
+	return {
+		payload: {
+			dishId,
+			url,
+			creator,
+			profile,
+			email,
+			note,
+			marketingConsent,
+		},
+		website,
+		preserved: {
+			url,
+			creator,
+			profile,
+			email,
+			note,
+			marketingConsent,
+		},
+		dishId,
+	};
+}
+
+if (Astro.request.method === 'GET') {
+	return new Response(null, {
+		status: 302,
+		headers: {
+			...SECURITY_HEADERS,
+			Location: '/',
+		},
+	});
+}
+
+if (Astro.request.method !== 'POST') {
+	return new Response('Método no permitido.', {
+		status: 405,
+		headers: {
+			...SECURITY_HEADERS,
+			Allow: 'POST',
+			'Content-Type': 'text/plain; charset=utf-8',
+		},
+	});
+}
+
+const wantsJson = Astro.request.headers.get('accept')?.includes('application/json') ?? false;
+
+let viewMode: 'success' | 'form' | 'invalid-dish' = 'form';
+let dishSummary: PublishedDishVideoSummary | undefined;
+let formValues: SubmissionFormValues = {};
+let formErrors: SubmissionError[] = [];
+let generalError: string | undefined;
+let confirmationMessage = SUCCESS_MESSAGE;
+
+const parsed = await parseRequestBody(Astro.request);
+if (!parsed) {
+	if (wantsJson) {
+		return jsonResponse({ ok: false, message: 'No se han podido leer los datos del envío.' }, 400);
+	}
+	Astro.response.status = 400;
+	viewMode = 'invalid-dish';
+	generalError = 'No se han podido leer los datos del envío.';
+} else {
+	formValues = parsed.preserved;
+
+	// Anti-bot honeypot: silently return generic success without saving anything (RF-9).
+	if (isHoneypotTriggered(parsed.website)) {
+		if (wantsJson) {
+			return jsonResponse({ ok: true, message: SUCCESS_MESSAGE }, 201);
+		}
+		const publishedMap = await getPublishedDishIdsAndVideos();
+		dishSummary = publishedMap.get(parsed.dishId);
+		Astro.response.status = 201;
+		viewMode = 'success';
+		confirmationMessage = SUCCESS_MESSAGE;
+	} else {
+		const store = getSubmissionsStore();
+		if (store === null) {
+			if (wantsJson) {
+				return jsonResponse({ ok: false, message: UNAVAILABLE_MESSAGE }, 503);
+			}
+			const publishedMap = await getPublishedDishIdsAndVideos();
+			dishSummary = publishedMap.get(parsed.dishId);
+			Astro.response.status = 503;
+			viewMode = dishSummary ? 'form' : 'invalid-dish';
+			generalError = UNAVAILABLE_MESSAGE;
+		} else {
+			let ipHash: string | null = null;
+			try {
+				ipHash = hashClientIp(getClientIp(Astro.request));
+			} catch {
+				ipHash = null;
+			}
+
+			if (ipHash === null) {
+				if (wantsJson) {
+					return jsonResponse({ ok: false, message: UNAVAILABLE_MESSAGE }, 503);
+				}
+				const publishedMap = await getPublishedDishIdsAndVideos();
+				dishSummary = publishedMap.get(parsed.dishId);
+				Astro.response.status = 503;
+				viewMode = dishSummary ? 'form' : 'invalid-dish';
+				generalError = UNAVAILABLE_MESSAGE;
+			} else {
+				const now = new Date();
+				const nowIso = now.toISOString();
+				const sinceIso = new Date(now.getTime() - DEFAULT_RATE_LIMIT.windowMs).toISOString();
+				const recentTimestamps = await store.listRecentRateLimitTimestamps(ipHash, sinceIso);
+				const rateLimit = evaluateRateLimit(recentTimestamps, now, DEFAULT_RATE_LIMIT);
+
+				if (!rateLimit.allowed) {
+					const retryAfterSeconds = String(Math.max(1, Math.ceil(rateLimit.retryAfterMs / 1000)));
+					if (wantsJson) {
+						return jsonResponse(
+							{ ok: false, message: rateLimit.message },
+							429,
+							{ 'Retry-After': retryAfterSeconds },
+						);
+					}
+					const publishedMap = await getPublishedDishIdsAndVideos();
+					dishSummary = publishedMap.get(parsed.dishId);
+					Astro.response.status = 429;
+					Astro.response.headers.set('Retry-After', retryAfterSeconds);
+					viewMode = dishSummary ? 'form' : 'invalid-dish';
+					generalError = rateLimit.message;
+				} else {
+					const publishedMap = await getPublishedDishIdsAndVideos();
+					dishSummary = publishedMap.get(parsed.dishId);
+
+					const validation = validateSubmissionInput(parsed.payload, {
+						validDishIds: new Set(publishedMap.keys()),
+					});
+
+					if (!validation.ok) {
+						if (wantsJson) {
+							return jsonResponse({ ok: false, errors: validation.errors }, 400);
+						}
+						Astro.response.status = 400;
+						formErrors = validation.errors;
+						viewMode = dishSummary ? 'form' : 'invalid-dish';
+						if (!dishSummary) {
+							generalError =
+								validation.errors.find((e) => e.field === 'dishId')?.message ??
+								'El plato indicado no existe o no está publicado.';
+						}
+					} else {
+						const validated = validation.value;
+						const targetDish = publishedMap.get(validated.dishId)!;
+						dishSummary = targetDish;
+
+						const publishedKeys = new Set<string>();
+						for (const video of targetDish.videos) {
+							const parsedVideo = parseVideoUrl(video.url);
+							if (parsedVideo.ok) {
+								publishedKeys.add(videoKey(parsedVideo.value));
+							}
+						}
+						const pendingKeys = await store.getPendingVideoKeysForDish(validated.dishId);
+						const duplicate = findSubmissionDuplicate(validated.videoKey, { publishedKeys, pendingKeys });
+
+						if (duplicate.duplicate) {
+							const dupErrors: SubmissionError[] = [{ field: 'url', message: duplicate.message }];
+							if (wantsJson) {
+								return jsonResponse({ ok: false, message: duplicate.message, errors: dupErrors }, 409);
+							}
+							Astro.response.status = 409;
+							formErrors = dupErrors;
+							viewMode = 'form';
+						} else {
+							await store.recordRateLimitHit(ipHash, nowIso);
+							const created = await store.createSubmission({
+								dishId: validated.dishId,
+								url: validated.url,
+								videoKey: validated.videoKey,
+								platform: validated.platform,
+								creator: validated.creator,
+								profile: validated.profile,
+								email: validated.email,
+								note: validated.note,
+								marketingConsent: validated.marketingConsent,
+								marketingConsentAt: validated.marketingConsent ? nowIso : undefined,
+								createdAt: nowIso,
+							});
+
+							if (!created.ok) {
+								const raceErrors: SubmissionError[] = [{ field: 'url', message: DUPLICATE_PENDING_MESSAGE }];
+								if (wantsJson) {
+									return jsonResponse(
+										{ ok: false, message: DUPLICATE_PENDING_MESSAGE, errors: raceErrors },
+										409,
+									);
+								}
+								Astro.response.status = 409;
+								formErrors = raceErrors;
+								viewMode = 'form';
+							} else {
+								if (wantsJson) {
+									return jsonResponse({ ok: true, message: SUCCESS_MESSAGE }, 201);
+								}
+								Astro.response.status = 201;
+								viewMode = 'success';
+								confirmationMessage = SUCCESS_MESSAGE;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+const pageTitle =
+	viewMode === 'success'
+		? 'Propuesta recibida'
+		: dishSummary
+			? `Proponer un vídeo · ${dishSummary.name}`
+			: 'Proponer un vídeo';
+---
+
+<Layout title={pageTitle}>
+	<div class="submission-page">
+		<p class="back">
+			{
+				dishSummary ? (
+					<a href={`/platos/${dishSummary.id}/`}>← Volver a {dishSummary.name}</a>
+				) : (
+					<a href="/">← Todos los platos</a>
+				)
+			}
+		</p>
+
+		{
+			viewMode === 'success' && (
+				<section class="status-card status-card--success" role="status" aria-live="polite">
+					<h1>Propuesta recibida</h1>
+					<p>{confirmationMessage}</p>
+					<p class="status-actions">
+						{dishSummary ? (
+							<a class="action-link" href={`/platos/${dishSummary.id}/`}>
+								Volver a {dishSummary.name}
+							</a>
+						) : (
+							<a class="action-link" href="/">
+								Ir al catálogo de platos
+							</a>
+						)}
+					</p>
+				</section>
+			)
+		}
+
+		{
+			viewMode === 'form' && dishSummary && (
+				<VideoSubmissionForm
+					dishId={dishSummary.id}
+					dishName={dishSummary.name}
+					values={formValues}
+					errors={formErrors}
+					generalError={generalError}
+				/>
+			)
+		}
+
+		{
+			viewMode === 'invalid-dish' && (
+				<section class="status-card status-card--error" role="alert">
+					<h1>No se pudo enviar la propuesta</h1>
+					<p>{generalError ?? 'El plato indicado no existe o no está publicado.'}</p>
+					<p class="status-actions">
+						<a class="action-link" href="/">
+							Ir al catálogo de platos
+						</a>
+					</p>
+				</section>
+			)
+		}
+	</div>
+</Layout>
+
+<style>
+	.submission-page {
+		max-width: 48rem;
+		margin-inline: auto;
+	}
+
+	.back {
+		margin: 0 0 1rem;
+		font-size: 0.9375rem;
+	}
+
+	.back a {
+		text-decoration: none;
+	}
+
+	.back a:hover {
+		text-decoration: underline;
+	}
+
+	.status-card {
+		padding: 1.5rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	.status-card--success {
+		border-color: #a9cbb4;
+		background: #edf6f0;
+		color: #1f4b2f;
+	}
+
+	.status-card--error {
+		border-color: #d9a098;
+		background: #fff5f3;
+		color: #7c2016;
+	}
+
+	.status-card h1 {
+		margin: 0 0 0.75rem;
+		font-family: var(--font-heading);
+		font-size: 1.75rem;
+		line-height: 1.2;
+	}
+
+	.status-card p {
+		margin: 0 0 1rem;
+	}
+
+	.status-actions {
+		margin-bottom: 0;
+	}
+
+	.action-link {
+		display: inline-block;
+		padding: 0.5rem 1.125rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-surface);
+		color: var(--color-accent);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.action-link:hover {
+		background: var(--color-chip);
+	}
+
+	.action-link:focus-visible,
+	.back a:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+
+	.action-link:focus-visible {
+		border-radius: 999px;
+	}
+</style>

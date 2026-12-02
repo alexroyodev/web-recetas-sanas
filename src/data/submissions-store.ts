@@ -1,0 +1,544 @@
+/**
+ * Server-only storage adapter for creator video submissions, moderation overrides,
+ * IP rate-limit tracking, and Vercel Deploy Hook triggering (spec 005: RF-8–RF-18).
+ *
+ * Uses Supabase (`service_role`, bypassing RLS) when `SUPABASE_URL` and
+ * `SUPABASE_SERVICE_ROLE_KEY` are configured. In local development (`import.meta.env.DEV`)
+ * without Supabase credentials, automatically falls back to `.local/submissions.json`.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { cwd } from 'node:process';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  RATE_LIMIT_SALT,
+  SUPABASE_SERVICE_ROLE_KEY,
+  SUPABASE_URL,
+  VERCEL_DEPLOY_HOOK_URL,
+} from 'astro:env/server';
+import type { StoredDishVideo, SubmissionRecord, SubmissionStatus } from '../lib/submissions';
+import type { Platform } from '../lib/video-url';
+
+export type CreateSubmissionInput = Omit<
+  SubmissionRecord,
+  'id' | 'status' | 'moderatedAt' | 'replacedVideoKey'
+>;
+
+export type CreateSubmissionResult =
+  | { ok: true; record: SubmissionRecord }
+  | { ok: false; reason: 'duplicate_pending' };
+
+export type MarkSubmissionStatusOptions = {
+  moderatedAt: string;
+  replacedVideoKey?: string;
+};
+
+export type DeployHookResult = {
+  triggered: boolean;
+  ok: boolean;
+  error?: string;
+};
+
+export interface SubmissionsStore {
+  getDishVideoOverrides(): Promise<Map<string, StoredDishVideo[]>>;
+  getDishVideoOverride(dishId: string): Promise<StoredDishVideo[] | undefined>;
+  setDishVideoOverride(dishId: string, videos: readonly StoredDishVideo[]): Promise<void>;
+  listPendingSubmissions(): Promise<SubmissionRecord[]>;
+  getPendingVideoKeysForDish(dishId: string): Promise<Set<string>>;
+  getSubmissionById(id: string): Promise<SubmissionRecord | undefined>;
+  createSubmission(input: CreateSubmissionInput): Promise<CreateSubmissionResult>;
+  markSubmissionStatus(
+    id: string,
+    status: 'aprobado' | 'rechazado',
+    opts: MarkSubmissionStatusOptions,
+  ): Promise<boolean>;
+  listRecentRateLimitTimestamps(ipHash: string, sinceIso: string): Promise<string[]>;
+  recordRateLimitHit(ipHash: string, createdAt: string): Promise<void>;
+}
+
+type VideoSubmissionRow = {
+  id: string;
+  dish_id: string;
+  url: string;
+  video_key: string;
+  platform: Platform;
+  creator: string;
+  profile: string | null;
+  email: string;
+  note: string | null;
+  marketing_consent: boolean;
+  marketing_consent_at: string | null;
+  status: SubmissionStatus;
+  created_at: string;
+  moderated_at: string | null;
+  replaced_video_key: string | null;
+};
+
+type DishVideoOverrideRow = {
+  dish_id: string;
+  videos: unknown;
+};
+
+type RateLimitRow = {
+  created_at: string;
+};
+
+function sanitizeStoredVideo(video: StoredDishVideo): StoredDishVideo {
+  const clean: StoredDishVideo = {
+    url: video.url,
+    creator: video.creator,
+  };
+  if (video.profile !== undefined) clean.profile = video.profile;
+  return clean;
+}
+
+function parseStoredVideos(raw: unknown): StoredDishVideo[] {
+  if (!Array.isArray(raw)) return [];
+  const videos: StoredDishVideo[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.url !== 'string' || typeof record.creator !== 'string') continue;
+    const video: StoredDishVideo = { url: record.url, creator: record.creator };
+    if (typeof record.profile === 'string') video.profile = record.profile;
+    videos.push(video);
+  }
+  return videos;
+}
+
+function rowToSubmissionRecord(row: VideoSubmissionRow): SubmissionRecord {
+  const record: SubmissionRecord = {
+    id: row.id,
+    dishId: row.dish_id,
+    url: row.url,
+    videoKey: row.video_key,
+    platform: row.platform,
+    creator: row.creator,
+    email: row.email,
+    marketingConsent: row.marketing_consent,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+  if (row.profile !== null) record.profile = row.profile;
+  if (row.note !== null) record.note = row.note;
+  if (row.marketing_consent_at !== null) record.marketingConsentAt = row.marketing_consent_at;
+  if (row.moderated_at !== null) record.moderatedAt = row.moderated_at;
+  if (row.replaced_video_key !== null) record.replacedVideoKey = row.replaced_video_key;
+  return record;
+}
+
+/**
+ * Supabase Postgres implementation of `SubmissionsStore` (server-only, `service_role`).
+ */
+export class SupabaseSubmissionsStore implements SubmissionsStore {
+  private readonly client: SupabaseClient;
+
+  constructor(url: string, serviceRoleKey: string) {
+    this.client = createClient(url, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+
+  async getDishVideoOverrides(): Promise<Map<string, StoredDishVideo[]>> {
+    const { data, error } = await this.client
+      .from('dish_video_overrides')
+      .select('dish_id, videos');
+    if (error) {
+      throw new Error(`Error al leer overrides de vídeos en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    const map = new Map<string, StoredDishVideo[]>();
+    for (const row of (data ?? []) as DishVideoOverrideRow[]) {
+      map.set(row.dish_id, parseStoredVideos(row.videos));
+    }
+    return map;
+  }
+
+  async getDishVideoOverride(dishId: string): Promise<StoredDishVideo[] | undefined> {
+    const { data, error } = await this.client
+      .from('dish_video_overrides')
+      .select('videos')
+      .eq('dish_id', dishId)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Error al leer override del plato en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    if (!data) return undefined;
+    return parseStoredVideos((data as { videos: unknown }).videos);
+  }
+
+  async setDishVideoOverride(dishId: string, videos: readonly StoredDishVideo[]): Promise<void> {
+    const { error } = await this.client.from('dish_video_overrides').upsert(
+      {
+        dish_id: dishId,
+        videos: videos.map(sanitizeStoredVideo),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'dish_id' },
+    );
+    if (error) {
+      throw new Error(`Error al guardar vídeos del plato en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+  }
+
+  async listPendingSubmissions(): Promise<SubmissionRecord[]> {
+    const { data, error } = await this.client
+      .from('video_submissions')
+      .select('*')
+      .eq('status', 'pendiente')
+      .order('created_at', { ascending: true });
+    if (error) {
+      throw new Error(`Error al listar envíos pendientes en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return ((data ?? []) as VideoSubmissionRow[]).map(rowToSubmissionRecord);
+  }
+
+  async getPendingVideoKeysForDish(dishId: string): Promise<Set<string>> {
+    const { data, error } = await this.client
+      .from('video_submissions')
+      .select('video_key')
+      .eq('dish_id', dishId)
+      .eq('status', 'pendiente');
+    if (error) {
+      throw new Error(`Error al consultar pendientes del plato en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    const keys = new Set<string>();
+    for (const row of (data ?? []) as { video_key: string }[]) {
+      keys.add(row.video_key);
+    }
+    return keys;
+  }
+
+  async getSubmissionById(id: string): Promise<SubmissionRecord | undefined> {
+    const { data, error } = await this.client
+      .from('video_submissions')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Error al leer envío en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return data ? rowToSubmissionRecord(data as VideoSubmissionRow) : undefined;
+  }
+
+  async createSubmission(input: CreateSubmissionInput): Promise<CreateSubmissionResult> {
+    const insertRow = {
+      dish_id: input.dishId,
+      url: input.url,
+      video_key: input.videoKey,
+      platform: input.platform,
+      creator: input.creator,
+      profile: input.profile ?? null,
+      email: input.email,
+      note: input.note ?? null,
+      marketing_consent: input.marketingConsent,
+      marketing_consent_at: input.marketingConsentAt ?? null,
+      status: 'pendiente' as const,
+      created_at: input.createdAt,
+    };
+    const { data, error } = await this.client
+      .from('video_submissions')
+      .insert(insertRow)
+      .select('*')
+      .single();
+    if (error) {
+      if (error.code === '23505') {
+        return { ok: false, reason: 'duplicate_pending' };
+      }
+      throw new Error(`Error al guardar envío en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return { ok: true, record: rowToSubmissionRecord(data as VideoSubmissionRow) };
+  }
+
+  async markSubmissionStatus(
+    id: string,
+    status: 'aprobado' | 'rechazado',
+    opts: MarkSubmissionStatusOptions,
+  ): Promise<boolean> {
+    const patch: Record<string, unknown> = {
+      status,
+      moderated_at: opts.moderatedAt,
+    };
+    if (opts.replacedVideoKey !== undefined) {
+      patch.replaced_video_key = opts.replacedVideoKey;
+    }
+    const { data, error } = await this.client
+      .from('video_submissions')
+      .update(patch)
+      .eq('id', id)
+      .eq('status', 'pendiente')
+      .select('id');
+    if (error) {
+      throw new Error(`Error al actualizar estado del envío en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  async listRecentRateLimitTimestamps(ipHash: string, sinceIso: string): Promise<string[]> {
+    const { data, error } = await this.client
+      .from('submission_rate_limits')
+      .select('created_at')
+      .eq('ip_hash', ipHash)
+      .gte('created_at', sinceIso)
+      .order('created_at', { ascending: true });
+    if (error) {
+      throw new Error(`Error al consultar límite de envíos en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return ((data ?? []) as RateLimitRow[]).map((row) => row.created_at);
+  }
+
+  async recordRateLimitHit(ipHash: string, createdAt: string): Promise<void> {
+    const { error } = await this.client
+      .from('submission_rate_limits')
+      .insert({ ip_hash: ipHash, created_at: createdAt });
+    if (error) {
+      throw new Error(`Error al registrar límite de envíos en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+  }
+}
+
+type LocalStoreData = {
+  submissions: SubmissionRecord[];
+  overrides: Record<string, StoredDishVideo[]>;
+  rateLimits: { ipHash: string; createdAt: string }[];
+};
+
+const EMPTY_LOCAL_DATA: LocalStoreData = {
+  submissions: [],
+  overrides: {},
+  rateLimits: [],
+};
+
+function isEnoent(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && (err as { code?: unknown }).code === 'ENOENT';
+}
+
+/**
+ * Local JSON file implementation of `SubmissionsStore` for `astro dev` without Supabase.
+ * Stores data in `.local/submissions.json` (git-ignored).
+ */
+export class LocalFileSubmissionsStore implements SubmissionsStore {
+  private readonly filePath: string;
+  private writeQueue: Promise<unknown> = Promise.resolve();
+
+  constructor(filePath = path.resolve(cwd(), '.local', 'submissions.json')) {
+    this.filePath = filePath;
+  }
+
+  private async readData(): Promise<LocalStoreData> {
+    try {
+      const raw = await readFile(this.filePath, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
+      return {
+        submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+        overrides:
+          typeof parsed.overrides === 'object' && parsed.overrides !== null && !Array.isArray(parsed.overrides)
+            ? parsed.overrides
+            : {},
+        rateLimits: Array.isArray(parsed.rateLimits) ? parsed.rateLimits : [],
+      };
+    } catch (err) {
+      if (isEnoent(err)) {
+        return {
+          submissions: [...EMPTY_LOCAL_DATA.submissions],
+          overrides: { ...EMPTY_LOCAL_DATA.overrides },
+          rateLimits: [...EMPTY_LOCAL_DATA.rateLimits],
+        };
+      }
+      throw err;
+    }
+  }
+
+  private async writeData(data: LocalStoreData): Promise<void> {
+    await mkdir(path.dirname(this.filePath), { recursive: true });
+    await writeFile(this.filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  }
+
+  private withWriteLock<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.writeQueue.then(task, task);
+    this.writeQueue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  async getDishVideoOverrides(): Promise<Map<string, StoredDishVideo[]>> {
+    const data = await this.readData();
+    const map = new Map<string, StoredDishVideo[]>();
+    for (const [dishId, videos] of Object.entries(data.overrides)) {
+      map.set(dishId, parseStoredVideos(videos));
+    }
+    return map;
+  }
+
+  async getDishVideoOverride(dishId: string): Promise<StoredDishVideo[] | undefined> {
+    const data = await this.readData();
+    if (!Object.hasOwn(data.overrides, dishId)) return undefined;
+    return parseStoredVideos(data.overrides[dishId]);
+  }
+
+  async setDishVideoOverride(dishId: string, videos: readonly StoredDishVideo[]): Promise<void> {
+    await this.withWriteLock(async () => {
+      const data = await this.readData();
+      data.overrides[dishId] = videos.map(sanitizeStoredVideo);
+      await this.writeData(data);
+    });
+  }
+
+  async listPendingSubmissions(): Promise<SubmissionRecord[]> {
+    const data = await this.readData();
+    return data.submissions
+      .filter((record) => record.status === 'pendiente')
+      .map((record) => ({ ...record }))
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async getPendingVideoKeysForDish(dishId: string): Promise<Set<string>> {
+    const data = await this.readData();
+    const keys = new Set<string>();
+    for (const record of data.submissions) {
+      if (record.dishId === dishId && record.status === 'pendiente') {
+        keys.add(record.videoKey);
+      }
+    }
+    return keys;
+  }
+
+  async getSubmissionById(id: string): Promise<SubmissionRecord | undefined> {
+    const data = await this.readData();
+    const found = data.submissions.find((record) => record.id === id);
+    return found ? { ...found } : undefined;
+  }
+
+  async createSubmission(input: CreateSubmissionInput): Promise<CreateSubmissionResult> {
+    return this.withWriteLock(async () => {
+      const data = await this.readData();
+      const hasPendingDuplicate = data.submissions.some(
+        (record) =>
+          record.dishId === input.dishId &&
+          record.videoKey === input.videoKey &&
+          record.status === 'pendiente',
+      );
+      if (hasPendingDuplicate) {
+        return { ok: false, reason: 'duplicate_pending' };
+      }
+
+      const record: SubmissionRecord = {
+        id: randomUUID(),
+        dishId: input.dishId,
+        url: input.url,
+        videoKey: input.videoKey,
+        platform: input.platform,
+        creator: input.creator,
+        email: input.email,
+        marketingConsent: input.marketingConsent,
+        status: 'pendiente',
+        createdAt: input.createdAt,
+      };
+      if (input.profile !== undefined) record.profile = input.profile;
+      if (input.note !== undefined) record.note = input.note;
+      if (input.marketingConsentAt !== undefined) record.marketingConsentAt = input.marketingConsentAt;
+
+      data.submissions.push(record);
+      await this.writeData(data);
+      return { ok: true, record: { ...record } };
+    });
+  }
+
+  async markSubmissionStatus(
+    id: string,
+    status: 'aprobado' | 'rechazado',
+    opts: MarkSubmissionStatusOptions,
+  ): Promise<boolean> {
+    return this.withWriteLock(async () => {
+      const data = await this.readData();
+      const record = data.submissions.find((entry) => entry.id === id);
+      if (!record || record.status !== 'pendiente') return false;
+
+      record.status = status;
+      record.moderatedAt = opts.moderatedAt;
+      if (opts.replacedVideoKey !== undefined) {
+        record.replacedVideoKey = opts.replacedVideoKey;
+      }
+      await this.writeData(data);
+      return true;
+    });
+  }
+
+  async listRecentRateLimitTimestamps(ipHash: string, sinceIso: string): Promise<string[]> {
+    const data = await this.readData();
+    const sinceMs = Date.parse(sinceIso);
+    return data.rateLimits
+      .filter((entry) => entry.ipHash === ipHash && Date.parse(entry.createdAt) >= sinceMs)
+      .map((entry) => entry.createdAt)
+      .sort((a, b) => Date.parse(a) - Date.parse(b) || a.localeCompare(b));
+  }
+
+  async recordRateLimitHit(ipHash: string, createdAt: string): Promise<void> {
+    await this.withWriteLock(async () => {
+      const data = await this.readData();
+      data.rateLimits.push({ ipHash, createdAt });
+      await this.writeData(data);
+    });
+  }
+}
+
+let cachedStore: SubmissionsStore | undefined;
+
+/**
+ * Returns the active `SubmissionsStore`:
+ * - `SupabaseSubmissionsStore` when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set.
+ * - `LocalFileSubmissionsStore` in `import.meta.env.DEV` when Supabase is not configured.
+ * - `null` in production/build when Supabase is not configured (static builds skip overrides;
+ *   server endpoints can return 503).
+ */
+export function getSubmissionsStore(): SubmissionsStore | null {
+  const url = SUPABASE_URL?.trim();
+  const serviceKey = SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (url && serviceKey) {
+    cachedStore ??= new SupabaseSubmissionsStore(url, serviceKey);
+    return cachedStore;
+  }
+  if (import.meta.env.DEV) {
+    cachedStore ??= new LocalFileSubmissionsStore();
+    return cachedStore;
+  }
+  return null;
+}
+
+const DEV_RATE_LIMIT_SALT = 'dev-local-rate-limit-salt';
+
+/**
+ * Hashes a client IP address with `RATE_LIMIT_SALT` using SHA-256 (RF-9).
+ * Falls back to a fixed salt only in local development (`import.meta.env.DEV`).
+ */
+export function hashClientIp(ip: string): string {
+  const configuredSalt = RATE_LIMIT_SALT?.trim();
+  const salt = configuredSalt || (import.meta.env.DEV ? DEV_RATE_LIMIT_SALT : '');
+  if (!salt) {
+    throw new Error('RATE_LIMIT_SALT no está configurado.');
+  }
+  return createHash('sha256').update(`${ip.trim()}:${salt}`).digest('hex');
+}
+
+/**
+ * Triggers the Vercel Deploy Hook via POST if `VERCEL_DEPLOY_HOOK_URL` is configured (RF-16, RF-17).
+ * Best-effort: never throws on network/HTTP failures and never exposes the hook URL in errors.
+ */
+export async function triggerDeployHook(): Promise<DeployHookResult> {
+  const hookUrl = VERCEL_DEPLOY_HOOK_URL?.trim();
+  if (!hookUrl) {
+    return { triggered: false, ok: false };
+  }
+  try {
+    const response = await fetch(hookUrl, { method: 'POST' });
+    if (!response.ok) {
+      return { triggered: true, ok: false, error: `HTTP ${response.status}` };
+    }
+    return { triggered: true, ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Error de red al disparar el despliegue';
+    return { triggered: true, ok: false, error: message };
+  }
+}

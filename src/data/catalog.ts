@@ -33,6 +33,10 @@ import {
   type Owner,
 } from '../lib/legal';
 import { validateFoodTable } from '../lib/nutrition-table';
+import { mergeDishVideos, type StoredDishVideo } from '../lib/submissions';
+import { watchUrl } from '../lib/video-url';
+import type { Video } from '../lib/videos';
+import { getSubmissionsStore } from './submissions-store';
 
 /** Photos of the dishes, keyed by file name (e.g. "pollo-teriyaki.jpg"). */
 const photoModules = import.meta.glob<ImageMetadata>('/src/assets/dishes/*.{jpg,jpeg,png,webp}', {
@@ -84,11 +88,13 @@ async function readSite(): Promise<Site> {
   const table = await getCollection('nutrition');
   const foods = validateFoodTable(table[0]?.data, { exists: table.length > 0 });
   const entries = await getCollection('dishes');
-  const catalog = validateCatalog(
-    entries.map(({ id, data }) => ({ id, data })),
-    new Set(photos.keys()),
-    foods,
-  );
+  let rawEntries = entries.map(({ id, data }) => ({ id, data }));
+  const store = getSubmissionsStore();
+  if (store !== null) {
+    const overrides = await store.getDishVideoOverrides();
+    rawEntries = mergeDishVideos(rawEntries, overrides);
+  }
+  const catalog = validateCatalog(rawEntries, new Set(photos.keys()), foods);
   if (legalErrors.length > 0 || foods.errors.length > 0 || catalog.errors.length > 0) {
     throw new Error(
       `Hay datos no válidos.\n${formatAllErrors(foods.errors, catalog.errors, legalErrors)}`,
@@ -117,4 +123,56 @@ export async function getDish(id: string): Promise<Dish | DraftDish | undefined>
 /** The image of a photo file name already validated by the catalog. */
 export function getPhoto(fileName: string): ImageMetadata | undefined {
   return photos.get(fileName);
+}
+
+function videoToStoredDishVideo(video: Video): StoredDishVideo {
+  const stored: StoredDishVideo = {
+    url: watchUrl(video.url),
+    creator: video.creator,
+  };
+  if (video.profile !== undefined) stored.profile = video.profile;
+  return stored;
+}
+
+export type PublishedDishVideoSummary = {
+  id: string;
+  name: string;
+  videos: StoredDishVideo[];
+};
+
+/** Published dishes only (never drafts), sorted by name. */
+export async function getPublishedDishes(): Promise<Dish[]> {
+  return [...(await loadSite()).catalog.published];
+}
+
+/**
+ * Published dishes with their latest effective videos (YAML + live store overrides),
+ * keyed by `dishId`. Reads fresh overrides from the store when available so on-demand
+ * routes (`/enviar-video`, `/moderar`) never act on stale warm-instance data.
+ */
+export async function getPublishedDishIdsAndVideos(): Promise<Map<string, PublishedDishVideoSummary>> {
+  const published = (await loadSite()).catalog.published;
+  const store = getSubmissionsStore();
+  const overrides = store !== null ? await store.getDishVideoOverrides() : undefined;
+  const result = new Map<string, PublishedDishVideoSummary>();
+  for (const dish of published) {
+    const videos = overrides?.get(dish.id) ?? dish.videos.map(videoToStoredDishVideo);
+    result.set(dish.id, { id: dish.id, name: dish.name, videos });
+  }
+  return result;
+}
+
+/**
+ * Effective published videos for a single published dish (live store override if present,
+ * otherwise YAML videos), or `undefined` if `dishId` does not exist or is a draft.
+ */
+export async function getEffectiveDishVideos(dishId: string): Promise<StoredDishVideo[] | undefined> {
+  const dish = (await loadSite()).catalog.published.find((entry) => entry.id === dishId);
+  if (!dish) return undefined;
+  const store = getSubmissionsStore();
+  if (store !== null) {
+    const override = await store.getDishVideoOverride(dishId);
+    if (override !== undefined) return override;
+  }
+  return dish.videos.map(videoToStoredDishVideo);
 }

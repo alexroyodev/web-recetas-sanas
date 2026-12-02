@@ -1,12 +1,13 @@
 ---
-status: borrador
-updated: "2026-11-26"
+status: aprobado
+updated: "2026-12-02"
 ---
 ## Resumen
 
 - Esta web no usa cookies propias, ni analítica, ni publicidad, y no guarda nada en tu navegador.
-- Mientras navegas, solo interviene Vercel, la empresa que aloja la web.
+- Mientras navegas, solo interviene Vercel, la empresa que aloja la web. Al abrir cualquier página (incluida la ficha de un plato con el formulario para proponer vídeos), no se hacen peticiones a Supabase ni a terceros.
 - Los vídeos de YouTube, TikTok e Instagram no se cargan hasta que pulsas "Cargar vídeo" en cada uno. Solo a partir de ese clic la plataforma de ese vídeo recibe datos tuyos y puede guardar cookies en tu navegador, salvo que antes abras un enlace a la plataforma (como "Ver en…" o el perfil del creador).
+- Solo recogemos datos personales si decides enviar el formulario para proponer un vídeo en la ficha de un plato. Esos datos se guardan en Supabase únicamente desde el servidor, y tu correo electrónico, tu nota y tu elección sobre comunicaciones futuras nunca se publican en la web.
 
 ## Quién es el responsable y cómo contactar
 
@@ -17,8 +18,8 @@ El responsable de esta web es el titular indicado arriba. Puedes escribirle al c
 - **Sin cookies propias**: la web no pone ninguna cookie.
 - **Sin almacenamiento en tu navegador**: no usa almacenamiento local, de sesión ni bases de datos del navegador. Tampoco recuerda qué vídeos has cargado: si vuelves a una receta, los vídeos aparecen otra vez sin cargar.
 - **Sin analítica ni medición**: no hay estadísticas de visitas, publicidad ni herramientas de seguimiento, tampoco las del propio Vercel.
-- **Sin recursos de terceros al navegar**: las fuentes, imágenes y estilos se sirven desde la propia web. Nada se pide a otras empresas hasta que pulsas "Cargar vídeo" o abres un enlace a otra web, como los de las plataformas de vídeo.
-- **Sin formularios ni cuentas**: la web no te pide ningún dato.
+- **Sin recursos de terceros al navegar**: las fuentes, imágenes y estilos se sirven desde la propia web. Tampoco se hacen peticiones a Supabase ni a otros terceros al cargar la ficha de un plato con el formulario de envío. Nada se pide a otras empresas hasta que pulsas "Cargar vídeo", abres un enlace a otra web (como los de las plataformas de vídeo) o envías voluntariamente el formulario.
+- **Sin cuentas; formulario opcional solo para proponer vídeos**: no hay registro de usuarios ni te pedimos datos para navegar. Solo recogemos los datos que tú envíes si decides proponer un vídeo desde la ficha de un plato.
 
 ## Quién recibe datos y cuándo
 
@@ -29,6 +30,30 @@ Vercel aloja la web. Como cualquier servidor, cada vez que abres una página rec
 Vercel es una empresa de Estados Unidos, así que estos datos pueden tratarse fuera del Espacio Económico Europeo (transferencia internacional de datos).
 
 Política de privacidad: [Aviso de privacidad de Vercel](https://vercel.com/legal/privacy-notice) (solo disponible en inglés).
+
+### Supabase (envío de vídeos de creadores): solo si envías el formulario
+
+En la ficha de cada plato publicado hay un formulario para proponer un vídeo de un creador ("Envío de vídeos de creadores"). Al cargar la ficha, tu navegador no hace ninguna petición a Supabase ni crea cookies; solo se envían datos si tú rellenas y envías el formulario. En ese caso, nuestro servidor registra la propuesta en **Supabase**, el proveedor de base de datos que usamos exclusivamente desde el servidor.
+
+**Datos que se recogen en el formulario:**
+
+- El plato al que pertenece la propuesta (preseleccionado automáticamente).
+- El enlace del vídeo (YouTube, TikTok o Instagram).
+- El nombre del creador y, de forma opcional, el enlace a su perfil en la misma plataforma.
+- Tu correo electrónico de contacto.
+- Una nota breve opcional (máximo 200 caracteres).
+- Una casilla opcional, siempre desmarcada por defecto, para aceptar recibir novedades o comunicaciones futuras de Platos Sanos; si la marcas, se guarda también la fecha y hora de ese consentimiento. No marcarla nunca impide enviar el vídeo.
+- Además, el servidor guarda la fecha y hora de recepción, el estado del envío y una huella criptográfica (*hash*) temporal de tu dirección IP únicamente para limitar envíos masivos (protección anti-spam), sin guardar tu dirección IP en claro.
+
+**Para qué se usan y qué no se publica:**
+
+- Revisar manualmente la propuesta en una cola privada de moderación y poder avisarte por correo sobre ese envío si hace falta.
+- Únicamente si marcas la casilla opcional, enviarte novedades o comunicaciones futuras de Platos Sanos.
+- **Tu correo electrónico, tu nota breve y tu casilla de consentimiento nunca se publican en la web** ni se muestran a otros visitantes. Si la propuesta se aprueba, en la ficha del plato solo se publican el enlace del vídeo, el nombre del creador y, si lo indicaste, el enlace a su perfil.
+
+**Proveedor de almacenamiento:**
+
+Los envíos se guardan en Supabase, que solo se consulta y escribe desde el servidor de esta web. Política de privacidad: [Política de privacidad de Supabase](https://supabase.com/privacy) (solo disponible en inglés).
 
 ### YouTube, TikTok e Instagram: solo si pulsas "Cargar vídeo"
 
@@ -55,6 +80,7 @@ Algunas plataformas, como TikTok, muestran su propio banner de cookies dentro de
 
 ### Cómo evitar o borrar estos datos
 
+- Si no envías el formulario de propuestas de vídeo, Supabase no recibe ningún dato tuyo.
 - Si no pulsas "Cargar vídeo" ni abres un enlace a la plataforma ("Ver en…" o el perfil del creador), la plataforma no recibe nada.
 - Las cookies y datos que guarde una plataforma se pueden borrar desde la configuración de tu navegador. También puedes bloquear las cookies de terceros en esa misma configuración.
 
@@ -64,22 +90,28 @@ Propuesta, a confirmar por un profesional:
 
 - **Registros técnicos de Vercel**: interés legítimo del titular en ofrecer la web y mantenerla segura (artículo 6.1.f del Reglamento General de Protección de Datos).
 - **Vídeos de las plataformas**: tu consentimiento, que das al pulsar "Cargar vídeo" en cada vídeo, después de leer el aviso que lo acompaña (artículo 6.1.a del Reglamento y artículo 22.2 de la Ley de Servicios de la Sociedad de la Información). Queda por confirmar si ese clic vale como consentimiento suficiente para las cookies de la plataforma, y qué responsabilidad tiene el titular por incrustar el reproductor.
+- **Envío de vídeos (gestión de la propuesta y posible aviso sobre el envío)**: ejecución de tu solicitud al enviar voluntariamente el formulario o interés legítimo del titular en moderar las propuestas del catálogo (artículo 6.1.b o 6.1.f del Reglamento General de Protección de Datos; encaje concreto por confirmar).
+- **Control anti-spam del formulario (huella temporal de la IP)**: interés legítimo del titular en frenar envíos masivos o automatizados sin cargar rastreadores ni pruebas de terceros (artículo 6.1.f del Reglamento General de Protección de Datos).
+- **Casilla opcional de comunicaciones futuras**: tu consentimiento expreso e independiente al marcar voluntariamente esa casilla, que puedes retirar en cualquier momento (artículo 6.1.a del Reglamento General de Protección de Datos y artículo 21 de la Ley de Servicios de la Sociedad de la Información).
 - **Correos que envíes al titular**: atender tu consulta o la solicitud de tus derechos.
 
 ## Cuánto tiempo se conservan los datos (Pendiente de revisión profesional)
 
 Propuesta, a confirmar por un profesional:
 
-- La web no conserva por su cuenta ningún dato de los visitantes.
+- Si solo navegas por la web sin enviar el formulario, esta no conserva por su cuenta ningún dato tuyo.
 - Los registros técnicos de Vercel se conservan durante el plazo que fija Vercel en su política y en las condiciones del servicio. El plazo concreto queda por confirmar.
 - Los datos que guarden YouTube, TikTok o Instagram se conservan según la política de cada plataforma.
+- **Envíos de vídeos sin marcar la casilla de comunicaciones futuras**: se conservan durante **90 días** tras aprobar o rechazar el envío (o antes si solicitas su borrado).
+- **Envíos de vídeos marcando la casilla opcional de comunicaciones futuras**: se conservan hasta que retires tu consentimiento o solicites el borrado de tus datos.
+- **Huella (*hash*) temporal de la IP para anti-spam**: se conserva únicamente de forma temporal durante el tiempo necesario para controlar el límite de envíos.
 - Los correos que envíes al titular se conservan el tiempo necesario para responderte y atender tu solicitud.
 
 ## Tus derechos
 
-Puedes pedir el acceso a tus datos, su rectificación o supresión, oponerte a su tratamiento, pedir que se limite y pedir su portabilidad. Para ello, escribe al correo de contacto que aparece arriba.
+Puedes pedir el acceso a tus datos, su rectificación o supresión (borrado), oponerte a su tratamiento, pedir que se limite y pedir su portabilidad. Si marcaste la casilla opcional de comunicaciones futuras al proponer un vídeo, también puedes **retirar tu consentimiento en cualquier momento** (sin que ello afecte a la licitud del tratamiento previo ni al vídeo ya publicado). Para ejercer cualquiera de estos derechos, escribe al correo de contacto que aparece arriba.
 
-Esta web no guarda datos tuyos por su cuenta. Para los datos que tratan YouTube, TikTok o Instagram, puedes ejercer tus derechos directamente ante cada plataforma, como explica su política.
+Si solo navegas sin enviar el formulario, esta web no guarda datos tuyos por su cuenta. Para los datos que tratan YouTube, TikTok o Instagram al cargar un vídeo o abrir un enlace a su plataforma, puedes ejercer tus derechos directamente ante cada plataforma, como explica su política.
 
 ### Derecho a reclamar (Pendiente de revisión profesional)
 
