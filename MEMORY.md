@@ -4,10 +4,9 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 ## Estado actual
 - Astro 7 en la raíz, Vitest (`npm test`) y `npx astro check` en verde. Commits: los hace el usuario. Constitución aprobada (2026-11-23).
 - 001-dish-catalog, 002-macro-calculation (foods.yaml, 26 alimentos, aprobada) y 003-creator-videos: IMPLEMENTADAS y VALIDADAS. Contenido: 3 platos + 1 borrador PROVISIONALES y sin foto. PENDIENTE T9 de la 003: 3 vídeos reales (YouTube, TikTok, Instagram).
-- 004-privacy: IMPLEMENTADA y VALIDADA por el reviewer (2026-11-26, 590 tests). PENDIENTE T10 (usuario): aprobar los 2 textos de src/content/legal/*.md (status borrador → aprobado SOLO lo cambia el usuario; corregir `updated` si toca); revisar URLs de políticas; panel de Vercel (Web Analytics y Speed Insights desactivados; "Enable access to System Environment Variables" marcada); LEGAL_OWNER_NAME/LEGAL_OWNER_EMAIL en su .env local y en Vercel (Production y Preview); revisar .env.example antes del commit; luego build sin modo + repetir comprobación con Chrome DevTools.
-- 005-creator-submissions: IMPLEMENTADA y verificada E2E en local (2026-12-02, 628 tests, astro check y build con @astrojs/vercel en verde, 14/14 checks E2E en verde). PENDIENTE T10 (usuario): crear proyecto Supabase + ejecutar src/data/submissions-schema.sql + Deploy Hook en Vercel + variables secretas en Vercel + revisar apartado nuevo de privacidad-y-cookies.md.
-- Con textos en borrador, `npm run build` sin ALLOW_DRAFT_LEGAL=1 FALLA a propósito y Vercel no despliega. 6 puntos "(Pendiente de revisión profesional)" visibles hasta que un profesional los valide.
-- Arquitectura: lógica pura en src/lib/ (text, format, exact, dish-schema, nutrition-table, nutrition, catalog, video-url, videos, legal); colecciones `z.unknown()` + validación propia vía src/data/catalog.ts (loadSite()), con un único mensaje de errores; borradores solo en `astro dev`; `astro:env` con variables secretas de servidor; componentes MacrosPanel, CreatorVideos, LegalPage; pie con enlaces legales en Layout.
+- 004-privacy y 005-creator-submissions: IMPLEMENTADAS, VALIDADAS y DESPLEGADAS en producción (Vercel + Supabase, 2026-12-02, 628 tests en verde). Textos legales aprobados por el usuario (siguen las marcas "(Pendiente de revisión profesional)" hasta validación profesional).
+- 006-dish-filters: IMPLEMENTADA y verificada (2026-12-02, 681 tests, astro check y build en verde). Campo opcional `tags` (7 temáticas cerradas), macros exactas `per100g` y filtros en `/` (texto, temáticas O, incluir O, excluir NINGUNO con nota de alérgenos, 4 límites por 100 g exactos, sincronización URL sin cookies/almacenamiento, respaldo `<noscript>`).
+- Arquitectura: lógica pura en src/lib/ (text, format, exact, dish-schema, nutrition-table, nutrition, catalog, video-url, videos, legal, submissions); @astrojs/vercel con output 'static' + `prerender = false` solo en /enviar-video y /moderar; SupabaseSubmissionsStore (o LocalFileSubmissionsStore en dev); Deploy Hook de Vercel al aprobar.
 - Astro 7: loader `glob` desde `astro/loaders`; id = nombre del archivo vía `generateId`. Con un build fallido en Windows puede salir `Assertion failed ... UV_HANDLE_CLOSING`: es ruido, el error real va antes.
 
 ## Decisiones (y por qué)
@@ -35,7 +34,6 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 - Ids de prueba siempre inventados (p. ej. YouTube "TestVideo01"), nunca de vídeos reales.
 
 ## Próximos pasos (en este orden)
-1. T10 de la 004 (usuario).
-2. 005-creator-submissions: formulario de envío de vídeos + cola de moderación.
-3. Platos reales con foto propia (verificar la rama con foto y su alt) + T9 de la 003 (decisión del usuario: después de la 005).
-- Ideas aparcadas y huecos detectados: en docs/backlog.md.
+1. Platos reales con foto propia (verificar la rama con foto y su alt) + T9 de la 003 (3 vídeos reales: YouTube, TikTok, Instagram).
+2. Siguiente spec a elegir de docs/backlog.md (p. ej. selector de raciones o búsqueda/filtros por ingredientes y macros).
+- En proyectos nuevos de Supabase, añadir `GRANT` explícito a `service_role` tras crear tablas en SQL Editor (si no, Postgres devuelve `42501`).

@@ -21,7 +21,14 @@ export type MacroDisplay = { kcal: string; protein: string; carbs: string; fat: 
 export type MacroKey = 'kcal' | 'protein' | 'carbs' | 'fat' | 'alcohol';
 
 export type NutritionView =
-  | { kind: 'values'; perServing: Record<MacroKey, Exact>; display: MacroDisplay; sources: FoodSourceLine[] }
+  | {
+      kind: 'values';
+      perServing: Record<MacroKey, Exact>;
+      display: MacroDisplay;
+      per100g: Record<MacroKey, Exact>;
+      displayPer100g: MacroDisplay;
+      sources: FoodSourceLine[];
+    }
   /** Only drafts (RF-26). */
   | { kind: 'incomplete'; message: string }
   /** Every ingredient is "al gusto" (RF-24). */
@@ -137,8 +144,11 @@ export function buildNutrition(rawDishData: unknown, foods: FoodIndex): Nutritio
   if (counted.length === 0) return { kind: 'hidden' };
 
   const servingCount = fromNumber(servings.data);
+  const totalGrams = counted.reduce((sum, { grams }) => add(sum, fromNumber(grams)), ZERO);
   const perServing = {} as Record<MacroKey, Exact>;
+  const per100g = {} as Record<MacroKey, Exact>;
   let kcal = ZERO;
+  let kcalPer100g = ZERO;
   for (const nutrient of NUTRIENTS) {
     const total = counted.reduce(
       (sum, { grams, food }) => add(sum, div(mul(fromNumber(grams), fromNumber(food[nutrient])), HUNDRED)),
@@ -146,8 +156,11 @@ export function buildNutrition(rawDishData: unknown, foods: FoodIndex): Nutritio
     );
     perServing[nutrient] = div(total, servingCount);
     kcal = add(kcal, mul(perServing[nutrient], KCAL_PER_GRAM[nutrient]));
+    per100g[nutrient] = div(mul(total, HUNDRED), totalGrams);
+    kcalPer100g = add(kcalPer100g, mul(per100g[nutrient], KCAL_PER_GRAM[nutrient]));
   }
   perServing.kcal = kcal;
+  per100g.kcal = kcalPer100g;
 
   return {
     kind: 'values',
@@ -157,6 +170,13 @@ export function buildNutrition(rawDishData: unknown, foods: FoodIndex): Nutritio
       protein: formatMacroGrams(perServing.protein),
       carbs: formatMacroGrams(perServing.carbs),
       fat: formatMacroGrams(perServing.fat),
+    },
+    per100g,
+    displayPer100g: {
+      kcal: formatKcal(per100g.kcal),
+      protein: formatMacroGrams(per100g.protein),
+      carbs: formatMacroGrams(per100g.carbs),
+      fat: formatMacroGrams(per100g.fat),
     },
     sources: sourcesOf(counted),
   };

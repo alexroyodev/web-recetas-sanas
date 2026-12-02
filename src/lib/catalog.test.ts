@@ -1069,3 +1069,169 @@ describe('creator videos in the catalog (spec 003, RF-1, RF-14–RF-18, RF-20)',
     });
   });
 });
+
+describe('tags in the catalog (spec 006, RF-1, RF-2, RF-3)', () => {
+  it('gives every published dish without tags (absent, null or []) an empty list (RF-1)', () => {
+    const catalog = validateCatalog(
+      [validEntry('a', 'Plato A'), validEntry('b', 'Plato B', { tags: null }), validEntry('c', 'Plato C', { tags: [] })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published.map((dish) => dish.tags)).toEqual([[], [], []]);
+  });
+
+  it('preserves valid tags of a published dish in written order (RF-1)', () => {
+    const catalog = validateCatalog(
+      [validEntry('pollo', 'Pollo', { tags: ['asiatica', 'bowls'] })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published[0]!.tags).toEqual(['asiatica', 'bowls']);
+  });
+
+  it('puts an invalid tag, a duplicate tag, and an error from another spec in a single formatAllErrors output (RF-2)', () => {
+    const table = validateFoodTable([...foodData(), { id: 'pepino', name: 'Pepino', kcal: -1 }], { exists: true });
+    const catalog = validateCatalog(
+      [
+        validEntry('pollo', 'Pollo', {
+          servings: 13,
+          tags: ['asiatica', 'inventada', 'asiatica'],
+        }),
+        validEntry('pasta', 'Pasta', {
+          tags: 'italiana',
+        }),
+        validEntry('ok', 'Ok'),
+      ],
+      NO_PHOTOS,
+      table,
+    );
+    expect(errorKeys(catalog.errors)).toEqual([
+      'pollo servings',
+      'pollo tags.1',
+      'pollo tags.2',
+      'pasta tags',
+    ]);
+    expect(catalog.published.map((dish) => dish.id)).toEqual(['ok']);
+
+    const text = formatAllErrors(table.errors, catalog.errors);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe(`${table.errors.length + 4} errores: ${table.errors.length} en la tabla nutricional y 4 en 2 platos`);
+    expect(lines.slice(-4)).toEqual([
+      '- Plato "Pollo" (pollo): raciones [servings] — debe ser un número entero de 1 a 12',
+      expect.stringContaining('- Plato "Pollo" (pollo): temáticas 2 [tags.1] — "inventada" no es una temática válida'),
+      '- Plato "Pollo" (pollo): temáticas 3 [tags.2] — la temática "asiatica" está repetida en las posiciones 1 y 3',
+      '- Plato "Pasta" (pasta): temáticas [tags] — debe ser una lista de temáticas',
+    ]);
+  });
+
+  it('accepts a draft with mixed valid/invalid/duplicate tags without errors and rejects it once published (RF-3)', () => {
+    const mixedTags = ['bowls', 'inventada', 42, 'asiatica', 'bowls'];
+    const draft = draftEntry('borrador', validDishData({ tags: mixedTags }));
+    const draftCatalog = validateCatalog([draft], NO_PHOTOS, foodIndex);
+    expect(draftCatalog.errors).toEqual([]);
+    expect(draftCatalog.drafts[0]!.tags).toEqual(['bowls', 'asiatica']);
+    expect(toDraftView(draft, NO_PHOTOS).tags).toEqual(['bowls', 'asiatica']);
+
+    const emptyTagDraft = validateCatalog([draftEntry('sin-tags', validDishData({ tags: ['no-existe'] }))], NO_PHOTOS, foodIndex);
+    expect(emptyTagDraft.errors).toEqual([]);
+    expect(emptyTagDraft.drafts[0]!.tags).toEqual([]);
+    expect(toDraftView(draftEntry('x', { tags: ['no-existe'] }), NO_PHOTOS)).toEqual({ id: 'x', isDraft: true });
+
+    const publishedCatalog = validateCatalog(
+      [entry('borrador', validDishData({ tags: mixedTags, draft: false }))],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(publishedCatalog.published).toEqual([]);
+    expect(errorKeys(publishedCatalog.errors)).toEqual(['borrador tags.1', 'borrador tags.2', 'borrador tags.4']);
+  });
+});
+
+describe('ingredientFoodIds in the catalog (spec 006, RF-10, RF-11)', () => {
+  it('exposes distinct valid food IDs on published dishes for flat and grouped ingredient lists', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('plano', 'Plato plano', {
+          ingredients: [
+            { name: 'Pollo', grams: 200, food: 'pollo-contramuslo' },
+            { name: 'Pollo extra', grams: 100, food: ' pollo-contramuslo ' },
+            { name: 'Sal', toTaste: true, food: 'sal' },
+            { name: 'Pimienta', toTaste: true },
+          ],
+        }),
+        validEntry('grupos', 'Plato en grupos', {
+          ingredients: [
+            {
+              title: 'Base',
+              items: [
+                { name: 'Arroz', grams: 100, food: 'arroz' },
+                { name: 'Huevo', grams: 60, food: 'huevo' },
+              ],
+            },
+            {
+              title: 'Salsa',
+              items: [
+                { name: 'Yogur', grams: 125, food: ' yogur ' },
+                { name: 'Huevo duro', grams: 60, food: 'huevo' },
+                { name: 'Sal', toTaste: true, food: 'sal' },
+              ],
+            },
+          ],
+        }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    const byId = Object.fromEntries(catalog.published.map((dish) => [dish.id, dish.ingredientFoodIds]));
+    expect(byId.plano).toEqual(['pollo-contramuslo', 'sal']);
+    expect(byId.grupos).toEqual(['arroz', 'huevo', 'yogur', 'sal']);
+  });
+
+  it('exposes distinct valid food IDs on draft dishes for flat and grouped lists, ignoring missing or unknown foods', () => {
+    const catalog = validateCatalog(
+      [
+        draftEntry('borrador-plano', {
+          name: 'Borrador plano',
+          ingredients: [
+            { name: 'Huevo', grams: 60, food: 'huevo' },
+            { name: 'Desconocido', grams: 50, food: 'no-existe' },
+            { name: 'Sin food', grams: 30 },
+            { name: 'Mal tipo', grams: 10, food: 123 },
+            { name: 'Sal', toTaste: true, food: ' sal ' },
+            { name: 'Otro huevo', grams: 60, food: 'huevo' },
+          ],
+        }),
+        draftEntry('borrador-grupos', {
+          name: 'Borrador en grupos',
+          ingredients: [
+            {
+              title: 'Base',
+              items: [
+                { name: 'Salmón', grams: 150, food: 'salmon-crudo' },
+                { name: 'Desconocido', grams: 20, food: 'fantasma' },
+              ],
+            },
+            {
+              title: 'Salsa',
+              items: [
+                { name: 'Soja', grams: 15, food: 'soja' },
+                { name: 'Salmón extra', grams: 50, food: 'salmon-crudo' },
+              ],
+            },
+          ],
+        }),
+        draftEntry('borrador-vacio', { name: 'Sin ingredientes' }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    const byId = Object.fromEntries(catalog.drafts.map((draft) => [draft.id, draft.ingredientFoodIds]));
+    expect(byId['borrador-plano']).toEqual(['huevo', 'sal']);
+    expect(byId['borrador-grupos']).toEqual(['salmon-crudo', 'soja']);
+    expect(byId['borrador-vacio']).toEqual([]);
+  });
+});

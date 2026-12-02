@@ -1,0 +1,641 @@
+---
+/**
+ * Interactive catalog search and filters (spec 006: RF-6 through RF-18, RNF-1, RNF-2).
+ *
+ * Without JavaScript (RF-18), the interactive panel stays hidden and `<noscript>` shows a
+ * discreet note while the full dish listing remains visible. With JavaScript, the script
+ * reveals the panel, restores filters from `window.location.search`, toggles `hidden` on
+ * `#dish-grid > li[data-dish-id]`, and syncs the URL via `history.replaceState` with zero
+ * network requests, cookies, or web storage.
+ */
+import { formatResultCount, type FilterableDish, type SelectableIngredient } from '../lib/filters';
+import { DISH_TAG_LABELS, DISH_TAGS } from '../lib/tags';
+
+interface Props {
+	dishes: FilterableDish[];
+	ingredients: SelectableIngredient[];
+	totalCount: number;
+}
+
+const { dishes, ingredients, totalCount } = Astro.props;
+const initialCountText = formatResultCount(totalCount, totalCount, false);
+const serializedData = JSON.stringify({
+	dishes,
+	validIngredients: ingredients.map((item) => item.id),
+}).replace(/</g, '\\u003c');
+---
+
+<noscript>
+	<p class="noscript-note">
+		La búsqueda y los filtros interactivos requieren JavaScript. Aquí tienes todos los platos
+		disponibles.
+	</p>
+</noscript>
+
+<section class="filters-panel" aria-label="Búsqueda y filtros del catálogo" data-catalog-filters hidden>
+	<form class="filters-form" data-filters-form>
+		<div class="search-field">
+			<label for="filter-query">Buscar plato</label>
+			<input
+				id="filter-query"
+				name="q"
+				type="search"
+				placeholder="Nombre, descripción o restaurante…"
+				autocomplete="off"
+			/>
+		</div>
+
+		<fieldset class="filter-group">
+			<legend>Temáticas</legend>
+			<div class="pill-list">
+				{
+					DISH_TAGS.map((tag) => (
+						<label class="pill-option">
+							<input type="checkbox" name="tematica" value={tag} />
+							<span>{DISH_TAG_LABELS[tag]}</span>
+						</label>
+					))
+				}
+			</div>
+		</fieldset>
+
+		{
+			ingredients.length > 0 && (
+				<details class="filter-details" data-ingredients-details>
+					<summary>
+						<span>Ingredientes</span>
+						<span class="summary-badge" data-ingredients-badge hidden />
+					</summary>
+					<div class="ingredients-body">
+						<fieldset class="filter-group">
+							<legend>Incluir ingredientes (alguno)</legend>
+							<div class="pill-list">
+								{ingredients.map((ingredient) => (
+									<label class="pill-option pill-option--compact">
+										<input type="checkbox" name="incluir" value={ingredient.id} />
+										<span>{ingredient.label}</span>
+									</label>
+								))}
+							</div>
+						</fieldset>
+
+						<fieldset class="filter-group">
+							<legend>Excluir ingredientes (ninguno)</legend>
+							<p class="allergen-note">
+								Filtra por los ingredientes listados en la receta y no sustituye una verificación
+								médica de alérgenos o trazas.
+							</p>
+							<div class="pill-list">
+								{ingredients.map((ingredient) => (
+									<label class="pill-option pill-option--compact pill-option--exclude">
+										<input type="checkbox" name="excluir" value={ingredient.id} />
+										<span>{ingredient.label}</span>
+									</label>
+								))}
+							</div>
+						</fieldset>
+					</div>
+				</details>
+			)
+		}
+
+		<fieldset class="filter-group">
+			<legend>Macros por 100 g</legend>
+			<div class="macros-grid">
+				<div class="number-field">
+					<label for="filter-max-kcal">Calorías máx. (kcal / 100 g)</label>
+					<input
+						id="filter-max-kcal"
+						name="maxKcal"
+						type="number"
+						min="0"
+						step="any"
+						inputmode="decimal"
+					/>
+				</div>
+				<div class="number-field">
+					<label for="filter-min-protein">Proteína mín. (g / 100 g)</label>
+					<input
+						id="filter-min-protein"
+						name="minProteina"
+						type="number"
+						min="0"
+						step="any"
+						inputmode="decimal"
+					/>
+				</div>
+				<div class="number-field">
+					<label for="filter-max-carbs">Hidratos máx. (g / 100 g)</label>
+					<input
+						id="filter-max-carbs"
+						name="maxHidratos"
+						type="number"
+						min="0"
+						step="any"
+						inputmode="decimal"
+					/>
+				</div>
+				<div class="number-field">
+					<label for="filter-max-fat">Grasa máx. (g / 100 g)</label>
+					<input
+						id="filter-max-fat"
+						name="maxGrasa"
+						type="number"
+						min="0"
+						step="any"
+						inputmode="decimal"
+					/>
+				</div>
+			</div>
+		</fieldset>
+
+		<div class="action-bar">
+			<p class="result-count" aria-live="polite" data-result-count>{initialCountText}</p>
+			<button type="button" class="clear-btn" data-clear-filters data-action-clear hidden>
+				Limpiar filtros
+			</button>
+		</div>
+	</form>
+</section>
+
+<div class="empty-results" role="status" data-empty-results hidden>
+	<p>Ningún plato cumple estos filtros.</p>
+	<button type="button" class="clear-btn" data-clear-filters>Limpiar filtros</button>
+</div>
+
+<script type="application/json" id="catalog-filter-data" set:html={serializedData} />
+
+<script>
+	import {
+		EMPTY_FILTER_STATE,
+		filterDishIds,
+		formatResultCount,
+		hasActiveFilters,
+		parseFilterParams,
+		serializeFilterParams,
+		type FilterState,
+		type FilterableDish,
+	} from '../lib/filters';
+	import { DISH_TAGS, type DishTag } from '../lib/tags';
+
+	type SerializedPayload = {
+		dishes: FilterableDish[];
+		validIngredients: string[];
+	};
+
+	function readNumberInput(input: HTMLInputElement | null): number | undefined {
+		if (!input) return undefined;
+		const raw = input.value.trim();
+		if (raw === '') return undefined;
+		const value = Number(raw);
+		return Number.isFinite(value) && value >= 0 ? value : undefined;
+	}
+
+	function initCatalogFilters(): void {
+		const panel = document.querySelector<HTMLElement>('[data-catalog-filters]');
+		const dataEl = document.getElementById('catalog-filter-data');
+		const grid = document.getElementById('dish-grid');
+		if (!panel || !dataEl || !grid) return;
+
+		let payload: SerializedPayload;
+		try {
+			payload = JSON.parse(dataEl.textContent ?? '') as SerializedPayload;
+		} catch {
+			return;
+		}
+
+		const { dishes, validIngredients } = payload;
+		const form = panel.querySelector<HTMLFormElement>('[data-filters-form]');
+		const queryInput = panel.querySelector<HTMLInputElement>('#filter-query');
+		const maxKcalInput = panel.querySelector<HTMLInputElement>('#filter-max-kcal');
+		const minProteinInput = panel.querySelector<HTMLInputElement>('#filter-min-protein');
+		const maxCarbsInput = panel.querySelector<HTMLInputElement>('#filter-max-carbs');
+		const maxFatInput = panel.querySelector<HTMLInputElement>('#filter-max-fat');
+		const tagInputs = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="tematica"]'));
+		const includeInputs = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="incluir"]'));
+		const excludeInputs = Array.from(panel.querySelectorAll<HTMLInputElement>('input[name="excluir"]'));
+		const ingredientsDetails = panel.querySelector<HTMLDetailsElement>('[data-ingredients-details]');
+		const ingredientsBadge = panel.querySelector<HTMLElement>('[data-ingredients-badge]');
+		const resultCountEl = panel.querySelector<HTMLElement>('[data-result-count]');
+		const actionClearBtn = panel.querySelector<HTMLButtonElement>('[data-action-clear]');
+		const emptyResultsEl = document.querySelector<HTMLElement>('[data-empty-results]');
+		const clearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-clear-filters]'));
+		const dishItems = Array.from(grid.querySelectorAll<HTMLLIElement>(':scope > li[data-dish-id]'));
+
+		const readStateFromControls = (): FilterState => {
+			const state: FilterState = {
+				query: queryInput?.value ?? '',
+				tags: tagInputs.filter((el) => el.checked).map((el) => el.value as DishTag),
+				includeIngredients: includeInputs.filter((el) => el.checked).map((el) => el.value),
+				excludeIngredients: excludeInputs.filter((el) => el.checked).map((el) => el.value),
+			};
+
+			const maxKcal = readNumberInput(maxKcalInput);
+			const minProtein = readNumberInput(minProteinInput);
+			const maxCarbs = readNumberInput(maxCarbsInput);
+			const maxFat = readNumberInput(maxFatInput);
+
+			if (maxKcal !== undefined) state.maxKcal = maxKcal;
+			if (minProtein !== undefined) state.minProtein = minProtein;
+			if (maxCarbs !== undefined) state.maxCarbs = maxCarbs;
+			if (maxFat !== undefined) state.maxFat = maxFat;
+
+			return state;
+		};
+
+		const syncControlsFromState = (state: Readonly<FilterState>): void => {
+			if (queryInput) queryInput.value = state.query;
+
+			const tagSet = new Set<string>(state.tags);
+			for (const input of tagInputs) input.checked = tagSet.has(input.value);
+
+			const includeSet = new Set(state.includeIngredients);
+			for (const input of includeInputs) input.checked = includeSet.has(input.value);
+
+			const excludeSet = new Set(state.excludeIngredients);
+			for (const input of excludeInputs) input.checked = excludeSet.has(input.value);
+
+			if (maxKcalInput) maxKcalInput.value = state.maxKcal !== undefined ? String(state.maxKcal) : '';
+			if (minProteinInput) {
+				minProteinInput.value = state.minProtein !== undefined ? String(state.minProtein) : '';
+			}
+			if (maxCarbsInput) maxCarbsInput.value = state.maxCarbs !== undefined ? String(state.maxCarbs) : '';
+			if (maxFatInput) maxFatInput.value = state.maxFat !== undefined ? String(state.maxFat) : '';
+		};
+
+		const applyState = (state: Readonly<FilterState>, options: { syncUrl: boolean }): void => {
+			const matchingIds = new Set(filterDishIds(dishes, state));
+			const active = hasActiveFilters(state);
+
+			for (const item of dishItems) {
+				const id = item.dataset.dishId ?? '';
+				item.hidden = !matchingIds.has(id);
+			}
+
+			grid.hidden = matchingIds.size === 0;
+			if (emptyResultsEl) emptyResultsEl.hidden = matchingIds.size > 0;
+			if (resultCountEl) {
+				resultCountEl.textContent = formatResultCount(matchingIds.size, dishes.length, active);
+			}
+			if (actionClearBtn) actionClearBtn.hidden = !active;
+
+			if (ingredientsBadge) {
+				const selectedCount = state.includeIngredients.length + state.excludeIngredients.length;
+				ingredientsBadge.hidden = selectedCount === 0;
+				ingredientsBadge.textContent = selectedCount > 0 ? String(selectedCount) : '';
+			}
+
+			if (options.syncUrl) {
+				const params = serializeFilterParams(state);
+				const search = params.toString();
+				const nextUrl = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
+				window.history.replaceState(null, '', nextUrl);
+			}
+		};
+
+		const onControlChange = (): void => {
+			applyState(readStateFromControls(), { syncUrl: true });
+		};
+
+		form?.addEventListener('submit', (event) => {
+			event.preventDefault();
+		});
+
+		for (const input of [queryInput, maxKcalInput, minProteinInput, maxCarbsInput, maxFatInput]) {
+			input?.addEventListener('input', onControlChange);
+		}
+
+		for (const input of [...tagInputs, ...includeInputs, ...excludeInputs]) {
+			input.addEventListener('change', onControlChange);
+		}
+
+		for (const button of clearButtons) {
+			button.addEventListener('click', () => {
+				syncControlsFromState(EMPTY_FILTER_STATE);
+				applyState(EMPTY_FILTER_STATE, { syncUrl: true });
+				queryInput?.focus();
+			});
+		}
+
+		const initialState = parseFilterParams(window.location.search, {
+			validTags: DISH_TAGS,
+			validIngredients,
+		});
+
+		syncControlsFromState(initialState);
+		if (
+			ingredientsDetails &&
+			(initialState.includeIngredients.length > 0 || initialState.excludeIngredients.length > 0)
+		) {
+			ingredientsDetails.open = true;
+		}
+
+		panel.hidden = false;
+		applyState(initialState, { syncUrl: false });
+	}
+
+	initCatalogFilters();
+</script>
+
+<style>
+	.noscript-note {
+		margin: 0 0 1.25rem;
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+
+	.filters-panel {
+		margin: 0 0 1.5rem;
+		padding: 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	.filters-panel[hidden],
+	.empty-results[hidden],
+	.clear-btn[hidden],
+	.summary-badge[hidden] {
+		display: none;
+	}
+
+	.filters-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.search-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+	}
+
+	.search-field label,
+	.filter-group legend {
+		font-weight: 600;
+		font-size: 0.9375rem;
+		color: var(--color-ink);
+	}
+
+	.search-field input,
+	.number-field input {
+		width: 100%;
+		min-width: 0;
+		padding: 0.55rem 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 1rem;
+	}
+
+	.search-field input:focus-visible,
+	.number-field input:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 1px;
+		border-color: var(--color-accent);
+	}
+
+	.filter-group {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+
+	.filter-group legend {
+		padding: 0;
+		margin-bottom: 0.5rem;
+	}
+
+	.pill-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+
+	.pill-option {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		max-width: 100%;
+		cursor: pointer;
+	}
+
+	.pill-option input {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+	}
+
+	.pill-option span {
+		display: inline-block;
+		padding: 0.3rem 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font-size: 0.875rem;
+		line-height: 1.3;
+		transition:
+			background-color 0.15s ease,
+			border-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.pill-option--compact span {
+		padding: 0.25rem 0.65rem;
+		font-size: 0.8125rem;
+	}
+
+	.pill-option:hover span {
+		border-color: var(--color-accent);
+	}
+
+	.pill-option input:checked + span {
+		background: var(--color-accent);
+		border-color: var(--color-accent);
+		color: #ffffff;
+	}
+
+	.pill-option--exclude input:checked + span {
+		background: var(--color-ink);
+		border-color: var(--color-ink);
+		color: #ffffff;
+	}
+
+	.pill-option input:focus-visible + span {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.filter-details {
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		padding: 0.625rem 0.875rem;
+	}
+
+	.filter-details summary {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		cursor: pointer;
+		font-weight: 600;
+		font-size: 0.9375rem;
+		color: var(--color-ink);
+	}
+
+	.filter-details summary:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+
+	.summary-badge {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 1.35rem;
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font-size: 0.75rem;
+		font-weight: 700;
+		line-height: 1.3;
+	}
+
+	.ingredients-body {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		margin-top: 0.875rem;
+		padding-top: 0.875rem;
+		border-top: 1px solid var(--color-border);
+	}
+
+	.ingredients-body .pill-option span {
+		background: var(--color-surface);
+	}
+
+	.ingredients-body .pill-option input:checked + span {
+		background: var(--color-accent);
+	}
+
+	.ingredients-body .pill-option--exclude input:checked + span {
+		background: var(--color-ink);
+	}
+
+	.allergen-note {
+		margin: 0 0 0.625rem;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		line-height: 1.45;
+	}
+
+	.macros-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 0.75rem;
+	}
+
+	.number-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 0;
+	}
+
+	.number-field label {
+		font-size: 0.875rem;
+		color: var(--color-muted);
+	}
+
+	.action-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--color-border);
+	}
+
+	.result-count {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+		font-weight: 500;
+	}
+
+	.clear-btn {
+		padding: 0.45rem 0.9rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			border-color 0.15s ease,
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.clear-btn:hover {
+		border-color: var(--color-accent);
+		color: var(--color-accent);
+	}
+
+	.clear-btn:focus-visible {
+		outline: 3px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.empty-results {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.75rem;
+		margin: 0 0 1.5rem;
+		padding: 1.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	.empty-results p {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 1rem;
+	}
+
+	@media (min-width: 30rem) {
+		.macros-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 48rem) {
+		.filters-panel {
+			padding: 1.25rem;
+		}
+	}
+
+	@media (min-width: 56rem) {
+		.macros-grid {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+</style>

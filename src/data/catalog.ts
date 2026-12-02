@@ -32,7 +32,7 @@ import {
   type LegalText,
   type Owner,
 } from '../lib/legal';
-import { validateFoodTable } from '../lib/nutrition-table';
+import { validateFoodTable, type FoodIndex } from '../lib/nutrition-table';
 import { mergeDishVideos, type StoredDishVideo } from '../lib/submissions';
 import { watchUrl } from '../lib/video-url';
 import type { Video } from '../lib/videos';
@@ -52,6 +52,7 @@ const includeDrafts = import.meta.env.DEV;
 /** The validated site: catalog of dishes plus the legal texts and the owner's data (spec 004). */
 export type Site = {
   catalog: Catalog;
+  foods: FoodIndex;
   legal: {
     texts: Map<LegalId, LegalText>;
     owner: Owner;
@@ -100,7 +101,7 @@ async function readSite(): Promise<Site> {
       `Hay datos no válidos.\n${formatAllErrors(foods.errors, catalog.errors, legalErrors)}`,
     );
   }
-  return { catalog, legal: { texts, owner, entries: legalEntries } };
+  return { catalog, foods: foods.index, legal: { texts, owner, entries: legalEntries } };
 }
 
 /** Validated once per build (or per dev request cycle) and reused by every page. */

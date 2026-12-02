@@ -52,3 +52,8 @@ CREATE INDEX IF NOT EXISTS idx_submission_rate_limits_ip_created
 ALTER TABLE video_submissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE dish_video_overrides ENABLE ROW LEVEL SECURITY;
 ALTER TABLE submission_rate_limits ENABLE ROW LEVEL SECURITY;
+
+-- Permisos explícitos para service_role (y ninguno para anon/authenticated).
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE public.video_submissions, public.dish_video_overrides, public.submission_rate_limits TO service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;

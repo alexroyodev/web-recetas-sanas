@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { abs, add, compare, div, fromNumber, max, mul, roundHalfUp, sub, type Exact } from './exact';
+import {
+  abs,
+  add,
+  compare,
+  compareExact,
+  deserializeExact,
+  div,
+  fromNumber,
+  max,
+  mul,
+  roundHalfUp,
+  serializeExact,
+  sub,
+  type Exact,
+} from './exact';
 
 const frac = (num: bigint, den: bigint): Exact => ({ num, den });
 
@@ -109,5 +123,54 @@ describe('roundHalfUp (RF-21)', () => {
 
   it('rejects negative values', () => {
     expect(() => roundHalfUp(fromNumber(-1), 0)).toThrow(RangeError);
+  });
+});
+
+describe('compareExact (spec 006, RF-12)', () => {
+  it('returns 0 for equal fractions, including unreduced equivalents', () => {
+    expect(compareExact(frac(1n, 2n), frac(2n, 4n))).toBe(0);
+    expect(compareExact(fromNumber(0), frac(0n, 5n))).toBe(0);
+    expect(compareExact(fromNumber(150), fromNumber(150))).toBe(0);
+  });
+
+  it('orders smaller (-1), larger (1), negative values and zero', () => {
+    expect(compareExact(fromNumber(1), fromNumber(2))).toBe(-1);
+    expect(compareExact(fromNumber(2), fromNumber(1))).toBe(1);
+    expect(compareExact(fromNumber(-3), fromNumber(-1))).toBe(-1);
+    expect(compareExact(fromNumber(-1), fromNumber(-3))).toBe(1);
+    expect(compareExact(fromNumber(-0.1), fromNumber(0))).toBe(-1);
+    expect(compareExact(fromNumber(0), fromNumber(-0.1))).toBe(1);
+  });
+
+  it('distinguishes exact boundaries without rounding (150 vs 150.04)', () => {
+    expect(compareExact(fromNumber(150.04), fromNumber(150))).toBe(1);
+    expect(compareExact(fromNumber(150), fromNumber(150.04))).toBe(-1);
+  });
+});
+
+describe('serializeExact / deserializeExact (spec 006)', () => {
+  it('round-trips exact fractions preserving precision', () => {
+    const samples: Exact[] = [
+      fromNumber(0),
+      fromNumber(150.04),
+      fromNumber(-7.25),
+      div(fromNumber(100), fromNumber(3)),
+    ];
+    for (const sample of samples) {
+      const pair = serializeExact(sample);
+      expect(pair).toEqual([sample.num.toString(), sample.den.toString()]);
+      expect(deserializeExact(pair)).toEqual(sample);
+    }
+  });
+
+  it('reduces and normalizes fractions safely on deserialize', () => {
+    expect(deserializeExact(['2', '4'])).toEqual(frac(1n, 2n));
+    expect(deserializeExact(['-6', '-9'])).toEqual(frac(2n, 3n));
+    expect(deserializeExact(['3', '-6'])).toEqual(frac(-1n, 2n));
+    expect(deserializeExact(['0', '7'])).toEqual(frac(0n, 1n));
+  });
+
+  it('rejects zero denominator on deserialize', () => {
+    expect(() => deserializeExact(['1', '0'])).toThrow(RangeError);
   });
 });

@@ -4,11 +4,42 @@
  * order by the catalog (drafts only in `astro dev`, unnamed drafts last). Loading the catalog
  * here also makes an invalid published dish break `astro build` / `astro dev` (RF-22).
  */
+import CatalogFilters from '../components/CatalogFilters.astro';
 import DishCard from '../components/DishCard.astro';
 import Layout from '../layouts/Layout.astro';
-import { getVisibleDishes } from '../data/catalog';
+import { getVisibleDishes, loadSite } from '../data/catalog';
+import { serializeExact } from '../lib/exact';
+import {
+	collectSelectableIngredients,
+	normalizeSearchText,
+	type FilterableDish,
+} from '../lib/filters';
 
+const site = await loadSite();
 const dishes = await getVisibleDishes();
+
+const filterableDishes: FilterableDish[] = dishes.map((dish) => {
+	const searchParts = [dish.name, dish.description, dish.inspiredBy].filter(
+		(part): part is string => typeof part === 'string' && part.length > 0,
+	);
+	const entry: FilterableDish = {
+		id: dish.id,
+		searchText: normalizeSearchText(searchParts.join(' ')),
+		tags: dish.tags,
+		ingredientIds: dish.ingredientFoodIds,
+	};
+	if (dish.nutrition.kind === 'values') {
+		entry.per100g = {
+			kcal: serializeExact(dish.nutrition.per100g.kcal),
+			protein: serializeExact(dish.nutrition.per100g.protein),
+			carbs: serializeExact(dish.nutrition.per100g.carbs),
+			fat: serializeExact(dish.nutrition.per100g.fat),
+		};
+	}
+	return entry;
+});
+
+const selectableIngredients = collectSelectableIngredients(dishes, site.foods);
 ---
 
 <Layout title="Platos">
@@ -17,13 +48,20 @@ const dishes = await getVisibleDishes();
 		dishes.length === 0 ? (
 			<p class="empty">Aún no hay platos</p>
 		) : (
-			<ul class="grid">
-				{dishes.map((dish, index) => (
-					<li>
-						<DishCard dish={dish} loading={index < 2 ? 'eager' : 'lazy'} />
-					</li>
-				))}
-			</ul>
+			<>
+				<CatalogFilters
+					dishes={filterableDishes}
+					ingredients={selectableIngredients}
+					totalCount={dishes.length}
+				/>
+				<ul id="dish-grid" class="grid">
+					{dishes.map((dish, index) => (
+						<li data-dish-id={dish.id}>
+							<DishCard dish={dish} loading={index < 2 ? 'eager' : 'lazy'} />
+						</li>
+					))}
+				</ul>
+			</>
 		)
 	}
 </Layout>
@@ -47,6 +85,11 @@ const dishes = await getVisibleDishes();
 
 	.grid > li {
 		min-width: 0;
+	}
+
+	.grid[hidden],
+	.grid > li[hidden] {
+		display: none;
 	}
 
 	@media (min-width: 40rem) {

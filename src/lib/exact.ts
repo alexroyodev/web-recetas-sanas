@@ -68,6 +68,21 @@ export function compare(a: Exact, b: Exact): -1 | 0 | 1 {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+/** Exact comparison by cross-multiplication (spec 006, RF-12). */
+export function compareExact(a: Exact, b: Exact): -1 | 0 | 1 {
+  return compare(a, b);
+}
+
+/** Serializes an exact fraction as a `[num, den]` string pair without precision loss. */
+export function serializeExact(e: Exact): [string, string] {
+  return [e.num.toString(), e.den.toString()];
+}
+
+/** Restores an exact fraction from a `[num, den]` string pair, reducing and normalizing safely. */
+export function deserializeExact([num, den]: readonly [string, string]): Exact {
+  return make(BigInt(num), BigInt(den));
+}
+
 export function max(a: Exact, b: Exact): Exact {
   return compare(a, b) >= 0 ? a : b;
 }

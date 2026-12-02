@@ -45,7 +45,7 @@ Plan: `specs/005-creator-submissions/plan.md` (aprobado junto con `@astrojs/verc
     - `npm test`, `npx astro check` y `npm run build` (con `ALLOW_DRAFT_LEGAL=1`) en verde.
     - `MEMORY.md` actualizado.
 
-- [ ] **T10. Configuración de producción en Supabase y Vercel (usuario) y cierre definitivo.** RNF-5, RF-12, RF-16, RF-17, RF-19
+- [x] **T10. Configuración de producción en Supabase y Vercel (usuario) y cierre definitivo.** RNF-5, RF-12, RF-16, RF-17, RF-19
   - El usuario, no el agente:
     - Crea el proyecto en Supabase y ejecuta `src/data/submissions-schema.sql`.
     - Crea un Deploy Hook en Vercel para la rama `main`.

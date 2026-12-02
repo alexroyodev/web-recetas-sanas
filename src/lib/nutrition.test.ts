@@ -371,3 +371,92 @@ describe('buildNutrition — what a draft ignores (RF-25, RF-28)', () => {
     expect(buildNutrition(dish({ draft: true }), foods)).toEqual(buildNutrition(dish(), foods));
   });
 });
+
+describe('buildNutrition — per100g (spec 006, RF-4, RF-5)', () => {
+  it('calculates exact per100g macros and kcal (4/4/9/7) and formats displayPer100g', () => {
+    // Arroz 150 g (7 P, 78 C, 0.6 F) + Salmón 200 g (20 P, 0 C, 11 F) → totalGrams = 350 g
+    // totalP = 10.5 + 40 = 50.5 = 101/2 → per100g P = (101/2 * 100) / 350 = 101/7
+    // totalC = 117 → per100g C = 11700 / 350 = 234/7
+    // totalF = 0.9 + 22 = 22.9 = 229/10 → per100g F = 2290 / 350 = 229/35
+    // kcal = 4*(101/7) + 4*(234/7) + 9*(229/35) = (404 + 936)/7 + 2061/35 = 6700/35 + 2061/35 = 8761/35 ≈ 250.314...
+    const view = values(
+      buildNutrition(
+        dish({
+          servings: 2,
+          ingredients: [
+            { name: 'Arroz', grams: 150, food: 'arroz' },
+            { name: 'Salmón', grams: 200, food: 'salmon-crudo' },
+          ],
+        }),
+        foods,
+      ),
+    );
+    expect(view.per100g.protein).toEqual({ num: 101n, den: 7n });
+    expect(view.per100g.carbs).toEqual({ num: 234n, den: 7n });
+    expect(view.per100g.fat).toEqual({ num: 229n, den: 35n });
+    expect(view.per100g.alcohol).toEqual(fromNumber(0));
+    expect(view.per100g.kcal).toEqual({ num: 8761n, den: 35n });
+    expect(view.displayPer100g).toEqual({
+      kcal: '250',
+      protein: '14,4 g',
+      carbs: '33,4 g',
+      fat: '6,5 g',
+    });
+  });
+
+  it('derives per100g kcal from macros including alcohol (7 kcal/g), never from table kcal', () => {
+    const wineView = values(
+      buildNutrition(dish({ servings: 2, ingredients: [{ name: 'Vino', grams: 100, food: 'vino' }] }), foods),
+    );
+    expect(wineView.per100g.alcohol).toEqual(fromNumber(10));
+    expect(wineView.per100g.kcal).toEqual(fromNumber(70));
+    expect(wineView.displayPer100g).toEqual({ kcal: '70', protein: '0 g', carbs: '0 g', fat: '0 g' });
+
+    const proteinView = values(
+      buildNutrition(dish({ servings: 1, ingredients: [{ name: 'Polvo', grams: 50, food: 'proteina' }] }), foods),
+    );
+    expect(proteinView.per100g.protein).toEqual(fromNumber(22.5));
+    expect(proteinView.per100g.kcal).toEqual(fromNumber(90));
+    expect(proteinView.displayPer100g.kcal).toBe('90');
+  });
+
+  it('excludes "al gusto" ingredients from totalGrams and per100g', () => {
+    const withoutToTaste = values(
+      buildNutrition(
+        dish({
+          servings: 2,
+          ingredients: [{ name: 'Pollo', grams: 220, food: 'pollo-contramuslo' }],
+        }),
+        foods,
+      ),
+    );
+    const withToTaste = values(
+      buildNutrition(
+        dish({
+          servings: 2,
+          ingredients: [
+            { name: 'Pollo', grams: 220, food: 'pollo-contramuslo' },
+            { name: 'Miel', toTaste: true, food: 'miel' },
+            { name: 'Sal', toTaste: true },
+          ],
+        }),
+        foods,
+      ),
+    );
+    expect(withToTaste.per100g).toEqual(withoutToTaste.per100g);
+    expect(withToTaste.per100g.protein).toEqual(fromNumber(20));
+    expect(withToTaste.displayPer100g).toEqual(withoutToTaste.displayPer100g);
+  });
+
+  it('is completely independent of servings (1 serving vs 4 servings give identical per100g)', () => {
+    const ingredients = [
+      { name: 'Arroz', grams: 150, food: 'arroz' },
+      { name: 'Salmón', grams: 200, food: 'salmon-crudo' },
+    ];
+    const oneServing = values(buildNutrition(dish({ servings: 1, ingredients }), foods));
+    const fourServings = values(buildNutrition(dish({ servings: 4, ingredients }), foods));
+    expect(oneServing.per100g).toEqual(fourServings.per100g);
+    expect(oneServing.per100g.kcal).toEqual({ num: 8761n, den: 35n });
+    expect(oneServing.displayPer100g).toEqual(fourServings.displayPer100g);
+  });
+});

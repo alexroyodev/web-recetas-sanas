@@ -6,6 +6,7 @@ description: Bol fresco de salmón marinado con arroz, aguacate y verduras cruji
 totalMinutes: 25
 difficulty: fácil
 servings: 2
+tags: [bowls, asiatica]
 ingredients:
   - { name: Salmón fresco sin piel, grams: 220, note: "apto para consumo en crudo, congelado previamente", food: salmon }
   - { name: Arroz para sushi, grams: 120, food: arroz }

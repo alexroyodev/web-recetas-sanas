@@ -18,6 +18,7 @@ import {
 import type { LegalIssue } from './legal';
 import { buildNutrition } from './nutrition';
 import { resolveFoodRef, type FoodTable, type FoodValidationError } from './nutrition-table';
+import { draftTags, validateTags, type DishTag } from './tags';
 import { compareDishNames, nameKey, normalizeText } from './text';
 import { draftVideos, validateVideos } from './videos';
 
@@ -47,15 +48,22 @@ export type ValidationError = {
 
 /**
  * The fields of a draft as shown in the local development view (RF-28–RF-30): only its valid
- * fields; a missing or invalid field is simply absent (also `videos` when no valid video is left).
+ * fields; a missing or invalid field is simply absent (also `videos` and `tags` when none is left).
  */
-export type DraftFields = { id: string; isDraft: true } & Partial<Omit<Dish, 'id' | 'draft' | 'nutrition'>>;
+export type DraftFields = { id: string; isDraft: true } & Partial<
+  Omit<Dish, 'id' | 'draft' | 'nutrition' | 'ingredientFoodIds'>
+>;
 
 /**
  * A draft in the catalog: its valid fields plus its macros, calculated from its raw data
- * (spec 002, RF-25–RF-28), or the "Macros incompletas" text.
+ * (spec 002, RF-25–RF-28), or the "Macros incompletas" text, plus `tags` and `ingredientFoodIds`
+ * (spec 006, RF-3, RF-10, RF-11).
  */
-export type DraftDish = DraftFields & { nutrition: Dish['nutrition'] };
+export type DraftDish = DraftFields & {
+  nutrition: Dish['nutrition'];
+  tags: DishTag[];
+  ingredientFoodIds: string[];
+};
 
 export type Catalog = { published: Dish[]; drafts: DraftDish[]; errors: ValidationError[] };
 
@@ -73,6 +81,7 @@ const FIELD_LABELS: Record<string, string> = {
   steps: 'pasos',
   draft: 'borrador',
   videos: 'vídeos',
+  tags: 'temáticas',
 };
 
 const INGREDIENT_LABELS: Record<string, string> = {
@@ -152,6 +161,8 @@ function describeField(path: Path, data: unknown): string {
   if (key === 'steps') return `paso ${position(index)}`;
   // "vídeo 2: dirección" (spec 003, RF-14).
   if (key === 'videos') return withSubfield(`vídeo ${position(index)}`, rest[0], VIDEO_LABELS);
+  // "temáticas 2" (spec 006, RF-2).
+  if (key === 'tags') return `temáticas ${position(index)}`;
   if (key !== 'ingredients') return [FIELD_LABELS[String(key)] ?? String(key), ...path.slice(1).map(String)].join('.');
 
   const entries = asRecord(data).ingredients;
@@ -198,6 +209,32 @@ function linkErrors(ingredients: unknown, foods: CatalogFoods): { path: Path; me
 }
 
 /**
+ * Distinct valid food IDs referenced by any ingredient of a dish (flat or grouped, with
+ * grams or "al gusto"), preserving order of first appearance (spec 006, RF-10, RF-11).
+ */
+function collectIngredientFoodIds(ingredients: unknown, index: CatalogFoods['index']): string[] {
+  if (!Array.isArray(ingredients)) return [];
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const add = (ingredient: unknown) => {
+    if (typeof ingredient !== 'object' || ingredient === null || Array.isArray(ingredient)) return;
+    const ref = resolveFoodRef((ingredient as Record<string, unknown>).food, index);
+    if (ref.kind !== 'found' || seen.has(ref.food.id)) return;
+    seen.add(ref.food.id);
+    ids.push(ref.food.id);
+  };
+  for (const entry of ingredients) {
+    if (!looksLikeGroup(entry)) {
+      add(entry);
+      continue;
+    }
+    const items = asRecord(entry).items;
+    if (Array.isArray(items)) items.forEach(add);
+  }
+  return ids;
+}
+
+/**
  * Validates the published dishes (RF-22–RF-25): strict schema, food links (spec 002, RF-9,
  * RF-10), creator videos (spec 003, RF-14–RF-17; a valid dish keeps them in `videos`),
  * photo existence (RF-4) and repeated names among published dishes (RF-23). Errors
@@ -221,7 +258,12 @@ export function validateCatalog(
   entries.forEach(({ id, data: rawData }, index) => {
     const data = asRecord(rawData);
     if (data.draft === true) {
-      drafts.push({ ...toDraftView(entries[index]!, availablePhotos), nutrition: buildNutrition(rawData, foods.index) });
+      drafts.push({
+        ...toDraftView(entries[index]!, availablePhotos),
+        tags: draftTags(data.tags),
+        ingredientFoodIds: collectIngredientFoodIds(data.ingredients, foods.index),
+        nutrition: buildNutrition(rawData, foods.index),
+      });
       return;
     }
 
@@ -253,10 +295,22 @@ export function validateCatalog(
     const videos = validateVideos(data.videos);
     for (const { path, message } of videos.issues) addError(path, message);
 
+    // Dish tags (spec 006, RF-1, RF-2), checked apart from the schema like videos.
+    const tags = validateTags(data.tags);
+    for (const { path, message } of tags.issues) addError(path, message);
+
     candidates.push({
       index,
       name: dishName,
-      dish: result.success ? { id, ...result.data, videos: videos.videos } : undefined,
+      dish: result.success
+        ? {
+            id,
+            ...result.data,
+            videos: videos.videos,
+            tags: tags.tags,
+            ingredientFoodIds: collectIngredientFoodIds(data.ingredients, foods.index),
+          }
+        : undefined,
     });
   });
 
@@ -361,6 +415,8 @@ export function toDraftView(entry: RawDishEntry, availablePhotos: ReadonlySet<st
     steps: draftSteps(data.steps),
     // Spec 003, RF-18, RF-19: only the valid videos; none left counts as not given.
     videos: nonEmpty(draftVideos(data.videos)),
+    // Spec 006, RF-3: only the valid deduplicated tags; none left counts as not given.
+    tags: nonEmpty(draftTags(data.tags)),
   };
   // Absent rather than `undefined`, so the view only carries the fields that can be shown.
   const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));

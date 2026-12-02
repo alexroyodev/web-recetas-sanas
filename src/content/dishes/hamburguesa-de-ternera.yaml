@@ -6,6 +6,7 @@ description: Hamburguesa casera de ternera magra con pan integral, verduras fres
 totalMinutes: 30
 difficulty: media
 servings: 2
+tags: [hamburguesas, comida-rapida]
 ingredients:
   - { name: Carne picada de ternera magra (5 % grasa), grams: 250, food: carne-picada-vacuno-5-grasa }
   - { name: Pan de hamburguesa integral, grams: 140, note: 2 panes, food: pan-de-hamburguesa-integral }
