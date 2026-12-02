@@ -11,6 +11,7 @@ export const DISH_TAGS = [
   'bowls',
   'navidenas',
   'postres',
+  'desayunos',
 ] as const;
 
 export type DishTag = (typeof DISH_TAGS)[number];
@@ -23,6 +24,7 @@ export const DISH_TAG_LABELS: Record<DishTag, string> = {
   bowls: 'Bowls',
   navidenas: 'Navideñas',
   postres: 'Postres',
+  desayunos: 'Desayunos',
 };
 
 /** Path relative to the dish, e.g. `['tags']` or `['tags', 1]`. */

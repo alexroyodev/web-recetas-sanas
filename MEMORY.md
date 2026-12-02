@@ -3,7 +3,7 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 
 ## Estado actual
 - Astro 7 en la raíz, Vitest (`npm test`) y `npx astro check` en verde. Commits: los hace el usuario. Constitución aprobada (2026-11-23).
-- 001-dish-catalog, 002-macro-calculation (foods.yaml, 26 alimentos, aprobada) y 003-creator-videos: IMPLEMENTADAS y VALIDADAS. Contenido: 3 platos + 1 borrador PROVISIONALES y sin foto. PENDIENTE T9 de la 003: 3 vídeos reales (YouTube, TikTok, Instagram).
+- 001-dish-catalog, 002-macro-calculation (foods.yaml, 44 alimentos BEDCA/USDA) y 003-creator-videos: IMPLEMENTADAS y VALIDADAS. Contenido: 5 platos reales con vídeos de YouTube (sin foto propia aún) + 2 platos y 1 borrador provisionales. PENDIENTE T9 de la 003: verificar vídeos reales de TikTok e Instagram.
 - 004-privacy y 005-creator-submissions: IMPLEMENTADAS, VALIDADAS y DESPLEGADAS en producción (Vercel + Supabase, 2026-12-02, 628 tests en verde). Textos legales aprobados por el usuario (siguen las marcas "(Pendiente de revisión profesional)" hasta validación profesional).
 - 006-dish-filters: IMPLEMENTADA y verificada (2026-12-02, 681 tests, astro check y build en verde). Campo opcional `tags` (7 temáticas cerradas), macros exactas `per100g` y filtros en `/` (texto, temáticas O, incluir O, excluir NINGUNO con nota de alérgenos, 4 límites por 100 g exactos, sincronización URL sin cookies/almacenamiento, respaldo `<noscript>`).
 - 007-servings-selector: IMPLEMENTADA y verificada (2026-12-02, 701 tests, astro check y build en verde). Selector `−`/`+` (1–12) y "Restablecer" en ficha, reescalado exacto BigInt de ingredientes con gramos, total de macros para N raciones (oculto en 1), URL `?raciones=N` sin cookies/storage y respaldo estático sin JS.

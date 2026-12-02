@@ -1,0 +1,21 @@
+name: Tortitas de avena y plátano sin azúcar
+description: Tortitas esponjosas de avena y plátano maduro, sin azúcar añadido y listas en 15 minutos.
+totalMinutes: 15
+difficulty: fácil
+servings: 2
+tags: [desayunos, postres]
+videos:
+  - url: "https://www.youtube.com/watch?v=vHvx-yGDJS0"
+    creator: Fuego Loco
+ingredients:
+  - { name: Copos de avena, grams: 100, food: copos-de-avena }
+  - { name: Leche semidesnatada, grams: 80, note: "80 ml", food: leche-semidesnatada }
+  - { name: Huevo, grams: 60, note: "1 huevo", food: huevo }
+  - { name: Plátano maduro, grams: 120, note: "1 plátano maduro", food: platano }
+  - { name: Polvo de hornear, toTaste: true, note: "½ cucharadita" }
+  - { name: Sal, toTaste: true, note: "1 pizca" }
+steps:
+  - Tritura los copos de avena con el plátano, el huevo, la leche, el polvo de hornear y la pizca de sal hasta obtener una masa homogénea.
+  - Deja reposar la masa 5 minutos para que la avena se hidrate y espese ligeramente.
+  - Calienta una sartén antiadherente a fuego medio-bajo y vierte porciones de masa para formar 4–6 tortitas.
+  - Cocina cada tortita 1–2 minutos por lado hasta que salgan burbujas en la superficie y estén doradas.

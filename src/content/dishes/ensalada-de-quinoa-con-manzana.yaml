@@ -1,0 +1,30 @@
+name: Ensalada de quinoa con manzana y frutos secos
+description: Ensalada fresca y saciante de quinoa con manzana crujiente, espinacas, pasas, nueces y vinagreta de limón y miel.
+totalMinutes: 25
+difficulty: fácil
+servings: 4
+tags: [bowls]
+videos:
+  - url: "https://www.youtube.com/watch?v=BP5FI_PImcQ"
+    creator: AlimentArte
+ingredients:
+  - title: Para la ensalada
+    items:
+      - { name: Quinoa, grams: 170, note: "1 taza en crudo", food: quinoa }
+      - { name: Manzana, grams: 180, note: "1 manzana en cubitos", food: manzana }
+      - { name: Espinacas frescas, grams: 150, note: "picadas", food: espinacas }
+      - { name: Pasas, grams: 50, note: "o arándanos deshidratados", food: pasas }
+      - { name: Nueces, grams: 50, note: "o almendras", food: nueces }
+  - title: Para la vinagreta
+    items:
+      - { name: Zumo de limón, grams: 45, note: "3 cucharadas", food: zumo-de-limon }
+      - { name: Aceite de oliva virgen extra, grams: 60, note: "6 cucharadas", food: aceite-de-oliva }
+      - { name: Miel, grams: 7, note: "1 cucharadita", food: miel }
+      - { name: Sal, toTaste: true }
+      - { name: Pimienta negra, toTaste: true }
+steps:
+  - Enjuaga bien la quinoa bajo el grifo, cuécela en abundante agua con sal unos 12–15 minutos hasta que esté tierna, escúrrela y déjala enfriar.
+  - Lava y corta la manzana en cubitos, pica las espinacas frescas y trocea ligeramente las nueces.
+  - Mezcla en un frasco o bol pequeño el zumo de limón, el aceite de oliva, la miel, la sal y la pimienta hasta emulsionar la vinagreta.
+  - Combina en una ensaladera la quinoa fría con la manzana, las espinacas, las pasas y las nueces.
+  - Aliña con la vinagreta justo antes de servir y mezcla bien.

@@ -1,0 +1,25 @@
+name: Tortilla de trigo sarraceno rellena en freidora de aire
+description: Tortillas de trigo sarraceno crujientes en freidora de aire rellenas de aguacate, huevo cocido, tomate y queso havarti fundido.
+totalMinutes: 15
+difficulty: fácil
+servings: 2
+tags: [comida-rapida]
+videos:
+  - url: "https://www.youtube.com/watch?v=ZnhGiCrBlPk"
+    creator: Paufeel
+ingredients:
+  - { name: Tortillas de trigo sarraceno, grams: 90, note: "2 tortillas (referencia en harina de trigo sarraceno)", food: harina-de-trigo-sarraceno }
+  - { name: Aguacate, grams: 150, note: "1 aguacate", food: aguacate }
+  - { name: Huevos cocidos, grams: 120, note: "2 huevos", food: huevo }
+  - { name: Zumo de limón, grams: 15, note: "zumo de ½ limón", food: zumo-de-limon }
+  - { name: Tomate, grams: 150, note: "1 tomate", food: tomate }
+  - { name: Queso havarti, grams: 80, note: "4 lonchas", food: queso-havarti }
+  - { name: Aceite de oliva virgen extra, toTaste: true, note: "en spray para pulverizar" }
+  - { name: Semillas de sésamo, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Machaca el aguacate con los huevos cocidos picados, el zumo de limón, sal y pimienta hasta formar una mezcla cremosa.
+  - Corta el tomate en rodajas finas.
+  - Coloca sobre cada tortilla de trigo sarraceno la mezcla de aguacate y huevo, el tomate en rodajas y las lonchas de queso havarti, y dóblala bien cerrada.
+  - Pulveriza ligeramente con aceite de oliva en spray, espolvorea sésamo por encima y cocina en la freidora de aire a 190 °C durante 6–8 minutos hasta que quede dorada y crujiente.

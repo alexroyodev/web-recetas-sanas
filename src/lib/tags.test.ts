@@ -6,7 +6,7 @@ function paths(issues: TagIssue[]): string[] {
 }
 
 describe('DISH_TAGS and DISH_TAG_LABELS', () => {
-  it('defines the exact 7 closed dish tags in order', () => {
+  it('defines the exact 8 closed dish tags in order', () => {
     expect(DISH_TAGS).toEqual([
       'comida-rapida',
       'hamburguesas',
@@ -15,6 +15,7 @@ describe('DISH_TAGS and DISH_TAG_LABELS', () => {
       'bowls',
       'navidenas',
       'postres',
+      'desayunos',
     ]);
   });
 
@@ -27,6 +28,7 @@ describe('DISH_TAGS and DISH_TAG_LABELS', () => {
       bowls: 'Bowls',
       navidenas: 'Navideñas',
       postres: 'Postres',
+      desayunos: 'Desayunos',
     };
     expect(DISH_TAG_LABELS).toEqual(expected);
   });

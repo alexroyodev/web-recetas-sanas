@@ -1,0 +1,27 @@
+name: Pollo al curry con leche de coco
+description: Pechuga de pollo tierna cocinada en una salsa cremosa de curry, cúrcuma, tomate triturado y leche de coco.
+totalMinutes: 30
+difficulty: fácil
+servings: 2
+tags: [asiatica]
+videos:
+  - url: "https://www.youtube.com/watch?v=f-ukAiDnIsU"
+    creator: Poesía De Fogón
+ingredients:
+  - { name: Pechuga de pollo, grams: 650, note: "600-700 g", food: pechuga-de-pollo }
+  - { name: Cebolleta, grams: 40, note: "1 cebolleta", food: cebolleta }
+  - { name: Ajo, grams: 16, note: "4 dientes", food: ajo }
+  - { name: Tomate triturado, grams: 45, note: "3 cucharadas", food: tomate-triturado }
+  - { name: Leche de coco, grams: 400, note: "400 ml", food: leche-de-coco }
+  - { name: Aceite de oliva virgen extra, grams: 10, note: "1 cucharada", food: aceite-de-oliva }
+  - { name: Curry en polvo, toTaste: true, note: "2 cucharaditas" }
+  - { name: Cúrcuma, toTaste: true, note: "1 cucharadita" }
+  - { name: Jengibre en polvo, toTaste: true, note: "½ cucharadita" }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Corta la pechuga de pollo en dados, salpimiéntala y pica finamente la cebolleta y los dientes de ajo.
+  - Calienta el aceite de oliva en una sartén amplia y sofríe la cebolleta y el ajo a fuego medio hasta que empiecen a dorarse.
+  - Añade el pollo y dóralo por fuera; incorpora el curry, la cúrcuma y el jengibre en polvo y remueve 1 minuto para tostar las especias.
+  - Agrega el tomate triturado y cocina 3 minutos más antes de verter la leche de coco.
+  - Cocina a fuego medio-bajo 12–15 minutos, removiendo de vez en cuando, hasta que la salsa espese y el pollo quede jugoso.

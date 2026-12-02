@@ -1,28 +1,28 @@
-# CONTENIDO PROVISIONAL DE EJEMPLO: plato inventado para probar la web.
-# Se sustituirá por los platos reales elegidos por el autor. Sin foto a propósito.
-# Caso de prueba: ingrediente "al gusto", gramos con decimales y sin restaurante.
-name: Poke de salmón
-description: Bol fresco de salmón marinado con arroz, aguacate y verduras crujientes.
+name: Poke bowl de salmón casero
+description: Bol fresco de arroz con salmón marinado en soja, lima y sésamo, acompañado de mango, aguacate, pepino y wakame.
 totalMinutes: 25
 difficulty: fácil
-servings: 2
+servings: 1
 tags: [bowls, asiatica]
+videos:
+  - url: "https://www.youtube.com/watch?v=QAerI1AyM3M"
+    creator: SoYui
 ingredients:
-  - { name: Salmón fresco sin piel, grams: 220, note: "apto para consumo en crudo, congelado previamente", food: salmon }
-  - { name: Arroz para sushi, grams: 120, food: arroz }
-  - { name: Aguacate, grams: 100, note: medio aguacate, food: aguacate }
-  - { name: Pepino, grams: 120, food: pepino }
-  - { name: Edamame desgranado, grams: 80, food: edamame }
-  - { name: Zanahoria, grams: 80, food: zanahoria }
-  - { name: Salsa de soja baja en sal, grams: 12.5, food: salsa-de-soja-baja-en-sal }
-  - { name: Aceite de sésamo, grams: 7.25, food: aceite-de-sesamo }
-  - { name: Zumo de lima, grams: 10, food: zumo-de-lima-envasado }
-  - { name: Cebolleta, grams: 20, food: cebolleta }
-  - { name: Sésamo negro, toTaste: true }
-  - { name: Sal, toTaste: true, note: 1 pizca }
+  - { name: Arroz redondo, grams: 100, food: arroz }
+  - { name: Salmón fresco, grams: 100, note: "calidad sashimi o previamente congelado", food: salmon }
+  - { name: Jengibre fresco, grams: 3, note: "½ cucharadita", food: jengibre }
+  - { name: Zumo de lima, grams: 15, note: "zumo de ½ lima", food: zumo-de-lima-envasado }
+  - { name: Salsa de soja baja en sal, grams: 3, note: "½ cucharadita", food: salsa-de-soja-baja-en-sal }
+  - { name: Aceite de sésamo tostado, grams: 7, note: "½ cucharada", food: aceite-de-sesamo }
+  - { name: Pepino, grams: 25, food: pepino }
+  - { name: Mango, grams: 50, food: mango }
+  - { name: Aguacate, grams: 50, food: aguacate }
+  - { name: Alga wakame, grams: 25, food: wakame }
+  - { name: Cebolla encurtida, toTaste: true }
+  - { name: Semillas de sésamo, toTaste: true }
 steps:
-  - Cuece el arroz, déjalo templar y sálalo ligeramente.
-  - Corta el salmón en dados y marínalo 10 minutos con la soja, el aceite de sésamo y la lima.
-  - Corta el pepino y el aguacate en dados, ralla la zanahoria y pica la cebolleta.
-  - Monta los boles con el arroz de base y el salmón, el edamame y las verduras encima.
-  - Termina con sésamo negro al gusto.
+  - Lava el arroz, cuécelo hasta que esté en su punto y déjalo templar.
+  - Corta el salmón en dados y marínalo 10 minutos con el jengibre rallado, el zumo de lima, la salsa de soja y el aceite de sésamo tostado.
+  - Corta el pepino, el mango y el aguacate en dados o láminas.
+  - Monta el bol con el arroz en la base y reparte por encima el salmón marinado, el mango, el aguacate, el pepino, el wakame y la cebolla encurtida.
+  - Termina espolvoreando semillas de sésamo al gusto.

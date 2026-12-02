@@ -23,7 +23,7 @@ Todo el filtrado funciona en el listado estático sin añadir servicios externos
 - HU-7. Como autor, quiero que las temáticas de los platos pertenezcan a una lista cerrada y se validen al generar la web, para evitar duplicados o erratas.
 
 ## Definiciones
-- **Lista cerrada de temáticas**: exactamente estas 7 temáticas (con su etiqueta visible en español):
+- **Lista cerrada de temáticas**: exactamente estas 8 temáticas (con su etiqueta visible en español):
   1. `comida-rapida` → "Comida rápida"
   2. `hamburguesas` → "Hamburguesas"
   3. `asiatica` → "Asiática"
@@ -31,6 +31,7 @@ Todo el filtrado funciona en el listado estático sin añadir servicios externos
   5. `bowls` → "Bowls"
   6. `navidenas` → "Navideñas"
   7. `postres` → "Postres"
+  8. `desayunos` → "Desayunos"
 - **Macros por 100 g de un plato**: densidad nutricional calculada únicamente sobre los ingredientes del plato con cantidad en gramos (en crudo), excluyendo los ingredientes "al gusto" (igual que en la spec 002):
   - Peso total con gramos = suma exacta de los gramos de todos los ingredientes con peso.
   - Para cada magnitud (kcal, proteína, hidratos, grasa): `(total del plato × 100) / peso total con gramos`, sin redondear durante el cálculo ni al comparar con los filtros; solo se redondea al mostrar en pantalla (kcal a entero; gramos a 1 decimal o entero si es exacto, igual que en la spec 002).

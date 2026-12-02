@@ -230,3 +230,168 @@
   protein: 0
   carbs: 0
   fat: 100
+
+# --- Tortitas de avena y plátano sin azúcar ---
+
+- id: copos-de-avena
+  name: Copos de avena, crudos
+  source: { database: USDA, reference: "173904" }  # Cereals, oats, regular and quick, not fortified, dry
+  kcal: 379
+  protein: 13.2
+  carbs: 67.7
+  fat: 6.5
+
+- id: leche-semidesnatada
+  name: Leche semidesnatada (2 % grasa)
+  source: { database: USDA, reference: "171267" }  # Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D
+  kcal: 50
+  protein: 3.3
+  carbs: 4.8
+  fat: 1.98
+
+- id: huevo
+  name: Huevo entero, crudo
+  source: { database: USDA, reference: "171287" }  # Egg, whole, raw, fresh
+  kcal: 143
+  protein: 12.56
+  carbs: 0.72
+  fat: 9.51
+
+- id: platano
+  name: Plátano, crudo
+  source: { database: USDA, reference: "173944" }  # Bananas, raw
+  kcal: 89
+  protein: 1.1
+  carbs: 22.8
+  fat: 0.3
+
+# --- Poke bowl de salmón casero ---
+# Reutiliza: arroz, salmon, jengibre, zumo-de-lima-envasado, salsa-de-soja-baja-en-sal,
+# aceite-de-sesamo, pepino, aguacate.
+
+- id: mango
+  name: Mango, crudo
+  source: { database: USDA, reference: "169910" }  # Mangos, raw
+  kcal: 60
+  protein: 0.82
+  carbs: 14.98
+  fat: 0.38
+
+- id: wakame
+  name: Alga wakame, cruda
+  source: { database: USDA, reference: "170496" }  # Seaweed, wakame, raw
+  kcal: 45
+  protein: 3.03
+  carbs: 9.14
+  fat: 0.64
+
+# --- Pollo al curry con leche de coco ---
+# Reutiliza: cebolleta, ajo, aceite-de-oliva.
+
+- id: pechuga-de-pollo
+  name: Pechuga de pollo, sin piel, cruda
+  source: { database: USDA, reference: "171077" }  # Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw
+  kcal: 120
+  protein: 22.5
+  carbs: 0
+  fat: 2.62
+
+- id: tomate-triturado
+  name: Tomate triturado en conserva
+  source: { database: USDA, reference: "170501" }  # Tomatoes, crushed, canned
+  kcal: 32
+  protein: 1.64
+  carbs: 7.29
+  fat: 0.28
+
+- id: leche-de-coco
+  name: Leche de coco en lata
+  source: { database: USDA, reference: "170173" }  # Nuts, coconut milk, canned (liquid expressed from grated meat and water)
+  kcal: 197
+  protein: 2.02
+  carbs: 2.81
+  fat: 21.33
+
+# --- Ensalada de quinoa con manzana y frutos secos ---
+# Reutiliza: aceite-de-oliva.
+
+- id: quinoa
+  name: Quinoa, cruda
+  source: { database: USDA, reference: "168874" }  # Quinoa, uncooked
+  kcal: 368
+  protein: 14.1
+  carbs: 64.2
+  fat: 6.07
+
+- id: manzana
+  name: Manzana con piel, cruda
+  source: { database: USDA, reference: "171688" }  # Apples, raw, with skin
+  kcal: 52
+  protein: 0.26
+  carbs: 13.81
+  fat: 0.17
+
+- id: espinacas
+  name: Espinacas, crudas
+  source: { database: USDA, reference: "168462" }  # Spinach, raw
+  kcal: 23
+  protein: 2.86
+  carbs: 3.63
+  fat: 0.39
+
+# USDA 168165 "Raisins, dark, seedless" no pasa la comprobación de kcal (299 frente a 332,65):
+# se usa la entrada oficial de BEDCA.
+- id: pasas
+  name: Uvas pasas
+  source: { database: BEDCA, reference: "2251" }   # 1238,42 kJ
+  kcal: 297
+  protein: 2.46
+  carbs: 75.8       # BEDCA: 69,3 disp. + 6,5 fibra
+  fat: 0.5
+
+- id: nueces
+  name: Nueces peladas, crudas
+  source: { database: USDA, reference: "170187" }  # Nuts, walnuts, english
+  kcal: 654
+  protein: 15.23
+  carbs: 13.71
+  fat: 65.21
+
+- id: zumo-de-limon
+  name: Zumo de limón natural
+  source: { database: USDA, reference: "167747" }  # Lemon juice, raw
+  kcal: 22
+  protein: 0.35
+  carbs: 6.9
+  fat: 0.24
+
+- id: miel
+  name: Miel
+  source: { database: USDA, reference: "169640" }  # Honey
+  kcal: 304
+  protein: 0.3
+  carbs: 82.4
+  fat: 0
+
+# --- Tortilla de trigo sarraceno rellena en freidora de aire ---
+# Reutiliza: aguacate, huevo, zumo-de-limon, tomate.
+
+# Ni BEDCA ni USDA SR Legacy tienen entrada específica para queso havarti;
+# se usa queso gouda de USDA SR Legacy como equivalente de queso semicurado suave de vaca.
+- id: queso-havarti
+  name: Queso havarti (referencia gouda)
+  source: { database: USDA, reference: "171241" }  # Cheese, gouda
+  kcal: 356
+  protein: 24.9
+  carbs: 2.2
+  fat: 27.4
+
+# Ni BEDCA ni USDA SR Legacy tienen entrada para tortilla comercial de trigo sarraceno;
+# se usa harina integral de trigo sarraceno (USDA SR Legacy) como equivalente en seco.
+- id: harina-de-trigo-sarraceno
+  name: Harina de trigo sarraceno integral
+  source: { database: USDA, reference: "170687" }  # Buckwheat flour, whole-groat
+  kcal: 335
+  protein: 12.6
+  carbs: 70.6
+  fat: 3.1
