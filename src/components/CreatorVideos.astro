@@ -21,9 +21,10 @@ import type { Video } from '../lib/videos';
 
 interface Props {
 	videos: Video[];
+	class?: string;
 }
 
-const { videos } = Astro.props;
+const { videos, class: className } = Astro.props;
 
 const cards = videos.map(({ url, creator, profile }) => ({
 	shape: url.shape,
@@ -40,7 +41,7 @@ const cards = videos.map(({ url, creator, profile }) => ({
 
 {
 	cards.length > 0 && (
-		<section class="videos" aria-labelledby="videos">
+		<section class:list={['videos', className]} aria-labelledby="videos">
 			<h2 id="videos">Vídeos de creadores</h2>
 			<ul class="video-list">
 				{cards.map((card) => (

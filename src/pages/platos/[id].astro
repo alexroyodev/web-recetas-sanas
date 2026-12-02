@@ -34,6 +34,8 @@ const isDraft = 'isDraft' in dish;
 const name = dish.name ?? '(Sin nombre)';
 // Ingredients and the "Macros por ración" block share the left column on desktop (spec 002, RF-19).
 const hasLeftColumn = dish.ingredients !== undefined || dish.nutrition.kind !== 'hidden';
+const hasVideos = (dish.videos?.length ?? 0) > 0;
+const hasRightColumn = dish.steps !== undefined || hasVideos;
 const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined || dish.servings !== undefined;
 ---
 
@@ -66,7 +68,7 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		</header>
 
 		{
-			(hasLeftColumn || dish.steps) && (
+			(hasLeftColumn || hasRightColumn) && (
 				<div class="recipe">
 					{hasLeftColumn && (
 						<div class="column">
@@ -79,21 +81,24 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 							<MacrosPanel nutrition={dish.nutrition} baseServings={dish.servings} class="panel" />
 						</div>
 					)}
-					{dish.steps && (
-						<section class="panel" aria-labelledby="pasos">
-							<h2 id="pasos">Pasos</h2>
-							<ol class="steps">
-								{dish.steps.map((step) => (
-									<li>{step}</li>
-								))}
-							</ol>
-						</section>
+					{hasRightColumn && (
+						<div class="column">
+							{dish.steps && (
+								<section class="panel" aria-labelledby="pasos">
+									<h2 id="pasos">Pasos</h2>
+									<ol class="steps">
+										{dish.steps.map((step) => (
+											<li>{step}</li>
+										))}
+									</ol>
+								</section>
+							)}
+							<CreatorVideos videos={dish.videos ?? []} class="panel" />
+						</div>
 					)}
 				</div>
 			)
 		}
-
-		<CreatorVideos videos={dish.videos ?? []} />
 		{
 			!isDraft && (
 				<section class="propose-video" aria-labelledby="proponer-video-cta">
@@ -184,13 +189,17 @@ const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined
 		min-width: 0;
 	}
 
-	/* Also styles the MacrosPanel section, which receives class="panel". */
+	/* Also styles MacrosPanel and CreatorVideos sections, which receive class="panel". */
 	.recipe :global(.panel) {
 		min-width: 0;
 		padding: 1.25rem 1rem;
 		border: 1px solid var(--color-border);
 		border-radius: 0.75rem;
 		background: var(--color-surface);
+	}
+
+	.recipe :global(.videos) {
+		margin-top: 0;
 	}
 
 	.recipe :global(.panel > h2) {
