@@ -1,0 +1,1677 @@
+---
+/**
+ * Private full dish editor for `/moderar/editar/[id]` (spec 011: RF-3, RF-4, RF-5, RNF-1).
+ *
+ * - Runs on demand (`prerender = false`).
+ * - Protected by HTTP Basic Auth (`requireAdminAuth`) and same-origin CSRF (`isSameOrigin`).
+ * - Always sends `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
+ * - Validates full dish overrides against the same catalog rules (`validateAdminDishOverride`)
+ *   and `foods.yaml` before saving.
+ */
+import { isSameOrigin, PRIVATE_HEADERS, requireAdminAuth } from '../../../data/admin-auth';
+import { loadSite } from '../../../data/catalog';
+import { getSubmissionsStore, triggerDeployHook } from '../../../data/submissions-store';
+import Layout from '../../../layouts/Layout.astro';
+import {
+	flattenDishIngredientsForEditor,
+	validateAdminDishOverride,
+} from '../../../lib/admin-dish';
+import {
+	DIFFICULTIES,
+	MAX_DESCRIPTION_LENGTH,
+	MAX_SERVINGS,
+	MIN_SERVINGS,
+	type Dish,
+} from '../../../lib/dish-schema';
+import { DISH_TAG_LABELS, DISH_TAGS } from '../../../lib/tags';
+import { watchUrl } from '../../../lib/video-url';
+import { MAX_VIDEOS } from '../../../lib/videos';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', PRIVATE_HEADERS['Cache-Control']);
+Astro.response.headers.set('X-Robots-Tag', PRIVATE_HEADERS['X-Robots-Tag']);
+
+const authResponse = requireAdminAuth(Astro.request);
+if (authResponse !== null) {
+	return authResponse;
+}
+
+const store = getSubmissionsStore();
+if (store === null) {
+	return new Response(null, { status: 503, headers: PRIVATE_HEADERS });
+}
+
+function redirectWithPrivateHeaders(location: string): Response {
+	return new Response(null, {
+		status: 303,
+		headers: {
+			...PRIVATE_HEADERS,
+			Location: location,
+		},
+	});
+}
+
+const site = await loadSite();
+const dishId = Astro.params.id?.trim() ?? '';
+const dish = site.catalog.published.find((entry) => entry.id === dishId);
+
+if (!dish) {
+	return redirectWithPrivateHeaders('/moderar?tab=dishes&err=Plato+no+encontrado');
+}
+
+const [existingOverride, existingVideoOverride] = await Promise.all([
+	store.getDishOverride(dish.id),
+	store.getDishVideoOverride(dish.id),
+]);
+const hasOverride = existingOverride !== undefined;
+
+const sortedFoods = [...site.foods.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+type FormIngredientRow = {
+	name: string;
+	mode: 'grams' | 'toTaste';
+	grams: string;
+	food: string;
+	note: string;
+};
+
+type FormVideoRow = {
+	url: string;
+	creator: string;
+	profile: string;
+};
+
+type EditorFormState = {
+	name: string;
+	description: string;
+	inspiredBy: string;
+	totalMinutes: string;
+	difficulty: string;
+	servings: string;
+	tags: string[];
+	ingredients: FormIngredientRow[];
+	stepsText: string;
+	videos: FormVideoRow[];
+	publishNow: boolean;
+};
+
+function asFormString(value: FormDataEntryValue | undefined): string {
+	return typeof value === 'string' ? value : '';
+}
+
+function buildInitialFormState(currentDish: Dish): EditorFormState {
+	if (existingOverride) {
+		const videosSource = existingVideoOverride ?? existingOverride.videos;
+		return {
+			name: existingOverride.name,
+			description: existingOverride.description,
+			inspiredBy: existingOverride.inspiredBy ?? '',
+			totalMinutes: String(existingOverride.totalMinutes),
+			difficulty: existingOverride.difficulty,
+			servings: String(existingOverride.servings),
+			tags: [...existingOverride.tags],
+			ingredients: flattenDishIngredientsForEditor(existingOverride.ingredients).map((row) => ({
+				name: row.name,
+				mode: row.mode,
+				grams: row.grams !== undefined ? String(row.grams) : '',
+				food: row.food ?? '',
+				note: row.note ?? '',
+			})),
+			stepsText: existingOverride.steps.join('\n'),
+			videos: videosSource.map((v) => ({
+				url: v.url,
+				creator: v.creator,
+				profile: v.profile ?? '',
+			})),
+			publishNow: true,
+		};
+	}
+
+	const videosSource =
+		existingVideoOverride ??
+		currentDish.videos.map((v) => ({
+			url: watchUrl(v.url),
+			creator: v.creator,
+			...(v.profile !== undefined ? { profile: v.profile } : {}),
+		}));
+
+	return {
+		name: currentDish.name,
+		description: currentDish.description,
+		inspiredBy: currentDish.inspiredBy ?? '',
+		totalMinutes: String(currentDish.totalMinutes),
+		difficulty: currentDish.difficulty,
+		servings: String(currentDish.servings),
+		tags: [...currentDish.tags],
+		ingredients: flattenDishIngredientsForEditor(currentDish.ingredients).map((row) => ({
+			name: row.name,
+			mode: row.mode,
+			grams: row.grams !== undefined ? String(row.grams) : '',
+			food: row.food ?? '',
+			note: row.note ?? '',
+		})),
+		stepsText: currentDish.steps.join('\n'),
+		videos: videosSource.map((v) => ({
+			url: v.url,
+			creator: v.creator,
+			profile: v.profile ?? '',
+		})),
+		publishNow: true,
+	};
+}
+
+let formState: EditorFormState = buildInitialFormState(dish);
+let validationErrors: string[] = [];
+let saveError: string | null = null;
+
+if (Astro.request.method === 'POST') {
+	if (!isSameOrigin(Astro.request, Astro.url.origin)) {
+		return new Response(null, { status: 403, headers: PRIVATE_HEADERS });
+	}
+
+	let formData: FormData;
+	try {
+		formData = await Astro.request.formData();
+	} catch {
+		return redirectWithPrivateHeaders(`/moderar/editar/${encodeURIComponent(dish.id)}`);
+	}
+
+	const action = asFormString(formData.get('action') ?? undefined).trim();
+
+	if (action === 'reset') {
+		try {
+			await store.deleteDishOverride(dish.id);
+			await triggerDeployHook();
+			return redirectWithPrivateHeaders(
+				`/moderar/editar/${encodeURIComponent(dish.id)}?msg=reset`,
+			);
+		} catch {
+			Astro.response.status = 500;
+			saveError = 'No se pudo restablecer el plato en el almacén. Inténtalo de nuevo.';
+		}
+	} else if (action === 'save') {
+		const name = asFormString(formData.get('name') ?? undefined);
+		const description = asFormString(formData.get('description') ?? undefined);
+		const inspiredBy = asFormString(formData.get('inspiredBy') ?? undefined);
+		const totalMinutesRaw = asFormString(formData.get('totalMinutes') ?? undefined);
+		const difficulty = asFormString(formData.get('difficulty') ?? undefined);
+		const servingsRaw = asFormString(formData.get('servings') ?? undefined);
+		const tags = formData.getAll('tags').map(asFormString);
+		const stepsText = asFormString(formData.get('stepsText') ?? undefined);
+		const publishNow = formData.get('publishNow') === '1';
+
+		const ingNames = formData.getAll('ing_name').map(asFormString);
+		const ingModes = formData.getAll('ing_mode').map(asFormString);
+		const ingGrams = formData.getAll('ing_grams').map(asFormString);
+		const ingFoods = formData.getAll('ing_food').map(asFormString);
+		const ingNotes = formData.getAll('ing_note').map(asFormString);
+
+		const ingCount = Math.max(
+			ingNames.length,
+			ingModes.length,
+			ingGrams.length,
+			ingFoods.length,
+			ingNotes.length,
+		);
+
+		const submittedIngredients: FormIngredientRow[] = [];
+		const rawIngredients: Record<string, unknown>[] = [];
+
+		for (let i = 0; i < ingCount; i++) {
+			const rowName = ingNames[i] ?? '';
+			const rowMode: 'grams' | 'toTaste' = ingModes[i] === 'toTaste' ? 'toTaste' : 'grams';
+			const rowGrams = ingGrams[i] ?? '';
+			const rowFood = ingFoods[i] ?? '';
+			const rowNote = ingNotes[i] ?? '';
+
+			// Ignore completely blank trailing/empty rows.
+			if (
+				rowName.trim() === '' &&
+				rowGrams.trim() === '' &&
+				rowFood.trim() === '' &&
+				rowNote.trim() === ''
+			) {
+				continue;
+			}
+
+			submittedIngredients.push({
+				name: rowName,
+				mode: rowMode,
+				grams: rowGrams,
+				food: rowFood,
+				note: rowNote,
+			});
+
+			const trimmedNote = rowNote.trim();
+			if (rowMode === 'toTaste') {
+				const ing: Record<string, unknown> = {
+					name: rowName,
+					toTaste: true,
+				};
+				if (trimmedNote !== '') ing.note = trimmedNote;
+				rawIngredients.push(ing);
+			} else {
+				const ing: Record<string, unknown> = {
+					name: rowName,
+				};
+				const trimmedGrams = rowGrams.trim();
+				if (trimmedGrams !== '') {
+					ing.grams = Number(trimmedGrams.replace(',', '.'));
+				}
+				const trimmedFood = rowFood.trim();
+				if (trimmedFood !== '') {
+					ing.food = trimmedFood;
+				}
+				if (trimmedNote !== '') ing.note = trimmedNote;
+				rawIngredients.push(ing);
+			}
+		}
+
+		const vidUrls = formData.getAll('vid_url').map(asFormString);
+		const vidCreators = formData.getAll('vid_creator').map(asFormString);
+		const vidProfiles = formData.getAll('vid_profile').map(asFormString);
+		const vidCount = Math.max(vidUrls.length, vidCreators.length, vidProfiles.length);
+
+		const submittedVideos: FormVideoRow[] = [];
+		const rawVideos: Record<string, unknown>[] = [];
+
+		for (let i = 0; i < vidCount; i++) {
+			const rowUrl = vidUrls[i] ?? '';
+			const rowCreator = vidCreators[i] ?? '';
+			const rowProfile = vidProfiles[i] ?? '';
+
+			if (rowUrl.trim() === '' && rowCreator.trim() === '') {
+				continue;
+			}
+
+			submittedVideos.push({
+				url: rowUrl,
+				creator: rowCreator,
+				profile: rowProfile,
+			});
+
+			const videoObj: Record<string, unknown> = {
+				url: rowUrl,
+				creator: rowCreator,
+			};
+			if (rowProfile.trim() !== '') {
+				videoObj.profile = rowProfile;
+			}
+			rawVideos.push(videoObj);
+		}
+
+		const steps = stepsText
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.filter((line) => line.length > 0);
+
+		const rawOverride: Record<string, unknown> = {
+			name,
+			description,
+			totalMinutes: totalMinutesRaw.trim() === '' ? undefined : Number(totalMinutesRaw.trim()),
+			difficulty: difficulty.trim() === '' ? undefined : difficulty.trim(),
+			servings: servingsRaw.trim() === '' ? undefined : Number(servingsRaw.trim()),
+			tags,
+			ingredients: rawIngredients,
+			steps,
+			videos: rawVideos,
+		};
+		if (inspiredBy.trim() !== '') {
+			rawOverride.inspiredBy = inspiredBy;
+		}
+
+		formState = {
+			name,
+			description,
+			inspiredBy,
+			totalMinutes: totalMinutesRaw,
+			difficulty,
+			servings: servingsRaw,
+			tags,
+			ingredients: submittedIngredients,
+			stepsText,
+			videos: submittedVideos,
+			publishNow,
+		};
+
+		const validation = validateAdminDishOverride(dish.id, rawOverride, {
+			existingPhoto: dish.photo,
+			foods: site.foods,
+		});
+
+		if (!validation.ok) {
+			Astro.response.status = 400;
+			validationErrors = validation.errors;
+		} else {
+			try {
+				await store.setDishOverride(dish.id, validation.data);
+				await store.setDishVideoOverride(dish.id, validation.data.videos);
+
+				let msg = 'saved';
+				if (publishNow) {
+					const hookResult = await triggerDeployHook();
+					msg = hookResult.triggered && !hookResult.ok ? 'saved_hook_failed' : 'saved_published';
+				}
+
+				return redirectWithPrivateHeaders(
+					`/moderar/editar/${encodeURIComponent(dish.id)}?msg=${msg}`,
+				);
+			} catch {
+				Astro.response.status = 500;
+				saveError = 'No se pudieron guardar los cambios en el almacén. Inténtalo de nuevo.';
+			}
+		}
+	}
+}
+
+type Banner = {
+	tone: 'success' | 'info' | 'warning' | 'error';
+	text: string;
+};
+
+const STATUS_MESSAGES: Record<string, Banner> = {
+	saved: {
+		tone: 'success',
+		text: 'Cambios guardados en el panel. Cuando quieras publicarlos en la web, usa el botón de publicar en Vercel.',
+	},
+	saved_published: {
+		tone: 'success',
+		text: 'Cambios guardados y publicación lanzada en Vercel. La ficha actualizada estará visible en unos minutos.',
+	},
+	saved_hook_failed: {
+		tone: 'warning',
+		text: 'Cambios guardados, pero falló el aviso automático de despliegue. Lanza una publicación manual en Vercel.',
+	},
+	reset: {
+		tone: 'info',
+		text: 'Plato restablecido al archivo YAML original. Se ha eliminado la edición guardada en el panel.',
+	},
+};
+
+const msgParam = Astro.url.searchParams.get('msg')?.trim() ?? '';
+let banner: Banner | null = null;
+if (saveError) {
+	banner = { tone: 'error', text: saveError };
+} else if (msgParam && Object.hasOwn(STATUS_MESSAGES, msgParam)) {
+	banner = STATUS_MESSAGES[msgParam]!;
+}
+
+const selectedTagSet = new Set(formState.tags);
+const displayedIngredients: FormIngredientRow[] =
+	formState.ingredients.length > 0
+		? formState.ingredients
+		: [{ name: '', mode: 'grams', grams: '', food: '', note: '' }];
+const editorHeadingName = formState.name.trim() || dish.name;
+---
+
+<Layout title={`Editar · ${dish.name}`} noindex={true}>
+	<section class="editor-page" aria-labelledby="editor-heading">
+		<nav class="editor-nav" aria-label="Navegación del editor">
+			<a href="/moderar?tab=dishes" class="nav-link">← Volver al panel</a>
+			<a
+				href={`/platos/${dish.id}/`}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="nav-link nav-link--external"
+			>
+				Ver ficha ↗
+			</a>
+		</nav>
+
+		<header class="page-header">
+			<div>
+				<p class="eyebrow">Editor de receta · {dish.id}</p>
+				<h1 id="editor-heading">Editar · {editorHeadingName}</h1>
+			</div>
+			{
+				hasOverride && (
+					<span class="override-badge" title="Este plato tiene una edición activa en el panel">
+						Editado en el panel
+					</span>
+				)
+			}
+		</header>
+
+		{
+			banner && (
+				<div
+					class={`status-banner status-banner--${banner.tone}`}
+					role={banner.tone === 'error' ? 'alert' : 'status'}
+				>
+					<p>{banner.text}</p>
+				</div>
+			)
+		}
+
+		{
+			validationErrors.length > 0 && (
+				<div class="status-banner status-banner--error" role="alert" aria-labelledby="errors-title">
+					<p id="errors-title" class="errors-title">
+						No se ha guardado ningún cambio. Corrige los siguientes errores:
+					</p>
+					<ul class="errors-list">
+						{validationErrors.map((err) => (
+							<li>{err}</li>
+						))}
+					</ul>
+				</div>
+			)
+		}
+
+		<form
+			method="post"
+			action={`/moderar/editar/${dish.id}`}
+			class="editor-form"
+			id="dish-editor-form"
+			novalidate
+		>
+			<input type="hidden" name="action" value="save" />
+
+			<!-- Sección 1: Datos generales -->
+			<section class="editor-section" aria-labelledby="sec-general">
+				<h2 id="sec-general" class="section-title">1. Datos generales</h2>
+
+				<div class="field-group">
+					<label for="dish-name" class="field-label">Nombre del plato</label>
+					<input
+						id="dish-name"
+						name="name"
+						type="text"
+						class="field-input"
+						value={formState.name}
+						required
+					/>
+				</div>
+
+				<div class="field-group">
+					<label for="dish-description" class="field-label">
+						Descripción corta <span class="field-hint">(máx. {MAX_DESCRIPTION_LENGTH} caracteres)</span>
+					</label>
+					<textarea
+						id="dish-description"
+						name="description"
+						rows="2"
+						maxlength={MAX_DESCRIPTION_LENGTH}
+						class="field-input field-textarea"
+						required
+					>{formState.description}</textarea>
+				</div>
+
+				<div class="field-group">
+					<label for="dish-inspired-by" class="field-label">
+						Restaurante de inspiración <span class="field-hint">(opcional)</span>
+					</label>
+					<input
+						id="dish-inspired-by"
+						name="inspiredBy"
+						type="text"
+						class="field-input"
+						value={formState.inspiredBy}
+						placeholder="Ej. Goiko, Foster's Hollywood..."
+					/>
+				</div>
+
+				<div class="field-grid-3">
+					<div class="field-group">
+						<label for="dish-minutes" class="field-label">Tiempo total (min)</label>
+						<input
+							id="dish-minutes"
+							name="totalMinutes"
+							type="number"
+							min="1"
+							step="1"
+							class="field-input"
+							value={formState.totalMinutes}
+							required
+						/>
+					</div>
+
+					<div class="field-group">
+						<label for="dish-difficulty" class="field-label">Dificultad</label>
+						<select id="dish-difficulty" name="difficulty" class="field-input" required>
+							{
+								DIFFICULTIES.map((diff) => (
+									<option value={diff} selected={formState.difficulty === diff}>
+										{diff.charAt(0).toUpperCase() + diff.slice(1)}
+									</option>
+								))
+							}
+						</select>
+					</div>
+
+					<div class="field-group">
+						<label for="dish-servings" class="field-label">
+							Raciones ({MIN_SERVINGS}–{MAX_SERVINGS})
+						</label>
+						<input
+							id="dish-servings"
+							name="servings"
+							type="number"
+							min={MIN_SERVINGS}
+							max={MAX_SERVINGS}
+							step="1"
+							class="field-input"
+							value={formState.servings}
+							required
+						/>
+					</div>
+				</div>
+
+				<fieldset class="tags-fieldset">
+					<legend class="field-label">Temáticas</legend>
+					<div class="tags-grid">
+						{
+							DISH_TAGS.map((tag) => (
+								<label class="tag-checkbox">
+									<input
+										type="checkbox"
+										name="tags"
+										value={tag}
+										checked={selectedTagSet.has(tag)}
+									/>
+									<span>{DISH_TAG_LABELS[tag]}</span>
+								</label>
+							))
+						}
+					</div>
+				</fieldset>
+			</section>
+
+			<!-- Sección 2: Ingredientes -->
+			<section class="editor-section" aria-labelledby="sec-ingredients">
+				<div class="section-header">
+					<div>
+						<h2 id="sec-ingredients" class="section-title">2. Ingredientes</h2>
+						<p class="section-help">
+							Los ingredientes en gramos deben vincularse a un alimento verificado de
+							<code>foods.yaml</code> para calcular los valores nutricionales. Los ingredientes «al
+							gusto» no requieren gramos ni alimento.
+						</p>
+					</div>
+				</div>
+
+				<div id="ingredients-list" class="repeatable-list">
+					{
+						displayedIngredients.map((ing, idx) => (
+							<div
+								class={`ingredient-row${ing.mode === 'toTaste' ? ' ingredient-row--to-taste' : ''}`}
+								data-ingredient-row
+							>
+								<div class="ingredient-row-grid">
+									<div class="field-group ing-col-name">
+										<label class="field-label" for={`ing-name-${idx}`}>
+											Nombre
+										</label>
+										<input
+											id={`ing-name-${idx}`}
+											name="ing_name"
+											type="text"
+											class="field-input"
+											value={ing.name}
+											placeholder="Ej. Pechuga de pollo"
+										/>
+									</div>
+
+									<div class="field-group ing-col-mode">
+										<label class="field-label" for={`ing-mode-${idx}`}>
+											Modo
+										</label>
+										<select
+											id={`ing-mode-${idx}`}
+											name="ing_mode"
+											class="field-input"
+											data-ing-mode
+										>
+											<option value="grams" selected={ing.mode === 'grams'}>
+												En gramos
+											</option>
+											<option value="toTaste" selected={ing.mode === 'toTaste'}>
+												Al gusto
+											</option>
+										</select>
+									</div>
+
+									<div class="field-group ing-col-grams">
+										<label class="field-label" for={`ing-grams-${idx}`}>
+											Gramos
+										</label>
+										<input
+											id={`ing-grams-${idx}`}
+											name="ing_grams"
+											type="number"
+											step="any"
+											min="0"
+											class="field-input"
+											value={ing.grams}
+											placeholder="150"
+											data-ing-grams
+										/>
+									</div>
+
+									<div class="field-group ing-col-food">
+										<label class="field-label" for={`ing-food-${idx}`}>
+											Alimento (foods.yaml)
+										</label>
+										<select
+											id={`ing-food-${idx}`}
+											name="ing_food"
+											class="field-input"
+											data-ing-food
+										>
+											<option value="">— Selecciona alimento —</option>
+											{sortedFoods.map((food) => (
+												<option value={food.id} selected={ing.food === food.id}>
+													{food.name}
+												</option>
+											))}
+										</select>
+									</div>
+
+									<div class="field-group ing-col-note">
+										<label class="field-label" for={`ing-note-${idx}`}>
+											Nota <span class="field-hint">(opcional)</span>
+										</label>
+										<input
+											id={`ing-note-${idx}`}
+											name="ing_note"
+											type="text"
+											class="field-input"
+											value={ing.note}
+											placeholder="Ej. cortado en dados"
+										/>
+									</div>
+
+									<div class="ing-col-remove">
+										<button
+											type="button"
+											class="btn btn--danger-subtle"
+											data-remove-ingredient
+											aria-label="Quitar ingrediente"
+										>
+											Quitar
+										</button>
+									</div>
+								</div>
+							</div>
+						))
+					}
+				</div>
+
+				<div class="section-actions">
+					<button type="button" class="btn btn--secondary" id="add-ingredient-btn">
+						+ Añadir ingrediente
+					</button>
+				</div>
+			</section>
+
+			<!-- Sección 3: Pasos de preparación -->
+			<section class="editor-section" aria-labelledby="sec-steps">
+				<h2 id="sec-steps" class="section-title">3. Pasos de preparación</h2>
+				<div class="field-group">
+					<label for="dish-steps" class="field-label">
+						Pasos <span class="field-hint">(un paso por línea; las líneas vacías se ignoran)</span>
+					</label>
+					<textarea
+						id="dish-steps"
+						name="stepsText"
+						rows="7"
+						class="field-input field-textarea"
+						required
+					>{formState.stepsText}</textarea>
+				</div>
+			</section>
+
+			<!-- Sección 4: Vídeos de creadores -->
+			<section class="editor-section" aria-labelledby="sec-videos">
+				<div class="section-header">
+					<div>
+						<h2 id="sec-videos" class="section-title">
+							4. Vídeos de creadores <span class="field-hint">(máx. {MAX_VIDEOS})</span>
+						</h2>
+						<p class="section-help">
+							Enlace oficial de YouTube, TikTok o Instagram, nombre del creador y perfil opcional.
+							Puedes reordenarlos con los botones de subir y bajar.
+						</p>
+					</div>
+				</div>
+
+				<div id="videos-list" class="repeatable-list">
+					{
+						formState.videos.map((vid, idx) => (
+							<div class="video-row" data-video-row>
+								<div class="video-row-header">
+									<span class="video-row-title" data-video-label>
+										Vídeo {idx + 1}
+									</span>
+									<div class="video-row-controls">
+										<button
+											type="button"
+											class="btn btn--icon"
+											data-move-video="up"
+											aria-label="Subir vídeo"
+											title="Subir"
+											disabled={idx === 0}
+										>
+											↑
+										</button>
+										<button
+											type="button"
+											class="btn btn--icon"
+											data-move-video="down"
+											aria-label="Bajar vídeo"
+											title="Bajar"
+											disabled={idx === formState.videos.length - 1}
+										>
+											↓
+										</button>
+										<button
+											type="button"
+											class="btn btn--danger-subtle"
+											data-remove-video
+											aria-label="Quitar vídeo"
+										>
+											Quitar
+										</button>
+									</div>
+								</div>
+
+								<div class="video-row-grid">
+									<div class="field-group vid-col-url">
+										<label class="field-label" for={`vid-url-${idx}`}>
+											URL del vídeo
+										</label>
+										<input
+											id={`vid-url-${idx}`}
+											name="vid_url"
+											type="url"
+											class="field-input"
+											value={vid.url}
+											placeholder="https://www.youtube.com/watch?v=..."
+										/>
+									</div>
+
+									<div class="field-group vid-col-creator">
+										<label class="field-label" for={`vid-creator-${idx}`}>
+											Creador
+										</label>
+										<input
+											id={`vid-creator-${idx}`}
+											name="vid_creator"
+											type="text"
+											class="field-input"
+											value={vid.creator}
+											placeholder="Nombre del creador"
+										/>
+									</div>
+
+									<div class="field-group vid-col-profile">
+										<label class="field-label" for={`vid-profile-${idx}`}>
+											Perfil <span class="field-hint">(opcional)</span>
+										</label>
+										<input
+											id={`vid-profile-${idx}`}
+											name="vid_profile"
+											type="url"
+											class="field-input"
+											value={vid.profile}
+											placeholder="https://www.youtube.com/@creador"
+										/>
+									</div>
+								</div>
+							</div>
+						))
+					}
+				</div>
+
+				<div class="section-actions">
+					<button
+						type="button"
+						class="btn btn--secondary"
+						id="add-video-btn"
+						disabled={formState.videos.length >= MAX_VIDEOS}
+					>
+						+ Añadir vídeo
+					</button>
+				</div>
+			</section>
+
+			<!-- Footer actions -->
+			<div class="editor-footer">
+				<label class="publish-checkbox">
+					<input
+						type="checkbox"
+						name="publishNow"
+						value="1"
+						checked={formState.publishNow}
+					/>
+					<span>Publicar cambios ahora en Vercel</span>
+				</label>
+
+				<div class="footer-buttons">
+					<button type="submit" class="btn btn--primary">Guardar cambios</button>
+				</div>
+			</div>
+		</form>
+
+		{
+			hasOverride && (
+				<section class="reset-section" aria-labelledby="reset-heading">
+					<div>
+						<h2 id="reset-heading" class="reset-title">
+							Restablecer al archivo original
+						</h2>
+						<p class="reset-help">
+							Elimina la edición guardada en el panel y vuelve a usar los datos del archivo YAML
+							del repositorio.
+						</p>
+					</div>
+					<form
+						method="post"
+						action={`/moderar/editar/${dish.id}`}
+						class="reset-form"
+						id="reset-dish-form"
+					>
+						<input type="hidden" name="action" value="reset" />
+						<button type="submit" class="btn btn--danger">
+							Restablecer al archivo original
+						</button>
+					</form>
+				</section>
+			)
+		}
+
+		<!-- Templates for progressive enhancement -->
+		<template id="ingredient-row-template">
+			<div class="ingredient-row" data-ingredient-row>
+				<div class="ingredient-row-grid">
+					<div class="field-group ing-col-name">
+						<label class="field-label">Nombre</label>
+						<input
+							name="ing_name"
+							type="text"
+							class="field-input"
+							placeholder="Ej. Pechuga de pollo"
+						/>
+					</div>
+
+					<div class="field-group ing-col-mode">
+						<label class="field-label">Modo</label>
+						<select name="ing_mode" class="field-input" data-ing-mode>
+							<option value="grams" selected>En gramos</option>
+							<option value="toTaste">Al gusto</option>
+						</select>
+					</div>
+
+					<div class="field-group ing-col-grams">
+						<label class="field-label">Gramos</label>
+						<input
+							name="ing_grams"
+							type="number"
+							step="any"
+							min="0"
+							class="field-input"
+							placeholder="150"
+							data-ing-grams
+						/>
+					</div>
+
+					<div class="field-group ing-col-food">
+						<label class="field-label">Alimento (foods.yaml)</label>
+						<select name="ing_food" class="field-input" data-ing-food>
+							<option value="">— Selecciona alimento —</option>
+							{
+								sortedFoods.map((food) => (
+									<option value={food.id}>{food.name}</option>
+								))
+							}
+						</select>
+					</div>
+
+					<div class="field-group ing-col-note">
+						<label class="field-label">
+							Nota <span class="field-hint">(opcional)</span>
+						</label>
+						<input
+							name="ing_note"
+							type="text"
+							class="field-input"
+							placeholder="Ej. cortado en dados"
+						/>
+					</div>
+
+					<div class="ing-col-remove">
+						<button
+							type="button"
+							class="btn btn--danger-subtle"
+							data-remove-ingredient
+							aria-label="Quitar ingrediente"
+						>
+							Quitar
+						</button>
+					</div>
+				</div>
+			</div>
+		</template>
+
+		<template id="video-row-template">
+			<div class="video-row" data-video-row>
+				<div class="video-row-header">
+					<span class="video-row-title" data-video-label>Vídeo</span>
+					<div class="video-row-controls">
+						<button
+							type="button"
+							class="btn btn--icon"
+							data-move-video="up"
+							aria-label="Subir vídeo"
+							title="Subir"
+						>
+							↑
+						</button>
+						<button
+							type="button"
+							class="btn btn--icon"
+							data-move-video="down"
+							aria-label="Bajar vídeo"
+							title="Bajar"
+						>
+							↓
+						</button>
+						<button
+							type="button"
+							class="btn btn--danger-subtle"
+							data-remove-video
+							aria-label="Quitar vídeo"
+						>
+							Quitar
+						</button>
+					</div>
+				</div>
+
+				<div class="video-row-grid">
+					<div class="field-group vid-col-url">
+						<label class="field-label">URL del vídeo</label>
+						<input
+							name="vid_url"
+							type="url"
+							class="field-input"
+							placeholder="https://www.youtube.com/watch?v=..."
+						/>
+					</div>
+
+					<div class="field-group vid-col-creator">
+						<label class="field-label">Creador</label>
+						<input
+							name="vid_creator"
+							type="text"
+							class="field-input"
+							placeholder="Nombre del creador"
+						/>
+					</div>
+
+					<div class="field-group vid-col-profile">
+						<label class="field-label">
+							Perfil <span class="field-hint">(opcional)</span>
+						</label>
+						<input
+							name="vid_profile"
+							type="url"
+							class="field-input"
+							placeholder="https://www.youtube.com/@creador"
+						/>
+					</div>
+				</div>
+			</div>
+		</template>
+	</section>
+</Layout>
+
+<script define:vars={{ MAX_VIDEOS }}>
+	(() => {
+		const form = document.getElementById('dish-editor-form');
+		const ingredientsList = document.getElementById('ingredients-list');
+		const ingredientTemplate = document.getElementById('ingredient-row-template');
+		const addIngredientBtn = document.getElementById('add-ingredient-btn');
+
+		const videosList = document.getElementById('videos-list');
+		const videoTemplate = document.getElementById('video-row-template');
+		const addVideoBtn = document.getElementById('add-video-btn');
+		const resetForm = document.getElementById('reset-dish-form');
+
+		function syncIngredientRow(row) {
+			const modeSelect = row.querySelector('[data-ing-mode]');
+			const gramsInput = row.querySelector('[data-ing-grams]');
+			const foodSelect = row.querySelector('[data-ing-food]');
+			if (!modeSelect || !gramsInput || !foodSelect) return;
+
+			const isToTaste = modeSelect.value === 'toTaste';
+			row.classList.toggle('ingredient-row--to-taste', isToTaste);
+			gramsInput.disabled = isToTaste;
+			foodSelect.disabled = isToTaste;
+		}
+
+		function initIngredientRow(row) {
+			syncIngredientRow(row);
+			const modeSelect = row.querySelector('[data-ing-mode]');
+			if (modeSelect) {
+				modeSelect.addEventListener('change', () => syncIngredientRow(row));
+			}
+			const removeBtn = row.querySelector('[data-remove-ingredient]');
+			if (removeBtn) {
+				removeBtn.addEventListener('click', () => {
+					row.remove();
+				});
+			}
+		}
+
+		if (ingredientsList) {
+			for (const row of ingredientsList.querySelectorAll('[data-ingredient-row]')) {
+				initIngredientRow(row);
+			}
+		}
+
+		if (addIngredientBtn && ingredientsList && ingredientTemplate instanceof HTMLTemplateElement) {
+			addIngredientBtn.addEventListener('click', () => {
+				const fragment = ingredientTemplate.content.cloneNode(true);
+				ingredientsList.appendChild(fragment);
+				const newRow = ingredientsList.lastElementChild;
+				if (newRow) {
+					initIngredientRow(newRow);
+					const firstInput = newRow.querySelector('input[name="ing_name"]');
+					if (firstInput instanceof HTMLElement) firstInput.focus();
+				}
+			});
+		}
+
+		function syncVideoControls() {
+			if (!videosList) return;
+			const rows = [...videosList.querySelectorAll('[data-video-row]')];
+			rows.forEach((row, index) => {
+				const label = row.querySelector('[data-video-label]');
+				if (label) label.textContent = `Vídeo ${index + 1}`;
+				const upBtn = row.querySelector('[data-move-video="up"]');
+				const downBtn = row.querySelector('[data-move-video="down"]');
+				if (upBtn instanceof HTMLButtonElement) upBtn.disabled = index === 0;
+				if (downBtn instanceof HTMLButtonElement) downBtn.disabled = index === rows.length - 1;
+			});
+			if (addVideoBtn instanceof HTMLButtonElement) {
+				addVideoBtn.disabled = rows.length >= MAX_VIDEOS;
+			}
+		}
+
+		function initVideoRow(row) {
+			const upBtn = row.querySelector('[data-move-video="up"]');
+			const downBtn = row.querySelector('[data-move-video="down"]');
+			const removeBtn = row.querySelector('[data-remove-video]');
+
+			if (upBtn) {
+				upBtn.addEventListener('click', () => {
+					const prev = row.previousElementSibling;
+					if (prev && videosList) {
+						videosList.insertBefore(row, prev);
+						syncVideoControls();
+					}
+				});
+			}
+			if (downBtn) {
+				downBtn.addEventListener('click', () => {
+					const next = row.nextElementSibling;
+					if (next && videosList) {
+						videosList.insertBefore(next, row);
+						syncVideoControls();
+					}
+				});
+			}
+			if (removeBtn) {
+				removeBtn.addEventListener('click', () => {
+					row.remove();
+					syncVideoControls();
+				});
+			}
+		}
+
+		if (videosList) {
+			for (const row of videosList.querySelectorAll('[data-video-row]')) {
+				initVideoRow(row);
+			}
+			syncVideoControls();
+		}
+
+		if (addVideoBtn && videosList && videoTemplate instanceof HTMLTemplateElement) {
+			addVideoBtn.addEventListener('click', () => {
+				const currentCount = videosList.querySelectorAll('[data-video-row]').length;
+				if (currentCount >= MAX_VIDEOS) return;
+				const fragment = videoTemplate.content.cloneNode(true);
+				videosList.appendChild(fragment);
+				const newRow = videosList.lastElementChild;
+				if (newRow) {
+					initVideoRow(newRow);
+					syncVideoControls();
+					const urlInput = newRow.querySelector('input[name="vid_url"]');
+					if (urlInput instanceof HTMLElement) urlInput.focus();
+				}
+			});
+		}
+
+		// Re-enable disabled ingredient fields right before submit so parallel FormData arrays stay 1:1 aligned.
+		if (form && ingredientsList) {
+			form.addEventListener('submit', () => {
+				for (const row of ingredientsList.querySelectorAll('[data-ingredient-row]')) {
+					const modeSelect = row.querySelector('[data-ing-mode]');
+					const gramsInput = row.querySelector('[data-ing-grams]');
+					const foodSelect = row.querySelector('[data-ing-food]');
+					if (modeSelect && modeSelect.value === 'toTaste') {
+						if (gramsInput instanceof HTMLInputElement) {
+							gramsInput.disabled = false;
+							gramsInput.value = '';
+						}
+						if (foodSelect instanceof HTMLSelectElement) {
+							foodSelect.disabled = false;
+							foodSelect.value = '';
+						}
+					}
+				}
+			});
+		}
+
+		if (resetForm) {
+			resetForm.addEventListener('submit', (event) => {
+				const confirmed = window.confirm(
+					'¿Seguro que quieres descartar la edición guardada en el panel y volver al archivo YAML original?',
+				);
+				if (!confirmed) {
+					event.preventDefault();
+				}
+			});
+		}
+	})();
+</script>
+
+<style>
+	.editor-page {
+		max-width: 58rem;
+		margin-inline: auto;
+	}
+
+	.editor-nav {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem 1rem;
+		margin-bottom: 1rem;
+	}
+
+	.nav-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		color: var(--color-accent);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.nav-link:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	.nav-link:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 3px;
+		border-radius: 0.25rem;
+	}
+
+	.page-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 0.75rem 1.25rem;
+		margin-bottom: 1.5rem;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.eyebrow {
+		margin: 0 0 0.2rem;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	h1 {
+		margin: 0;
+		font-family: var(--font-heading);
+		font-size: clamp(1.5rem, 4vw, 2.05rem);
+		line-height: 1.2;
+	}
+
+	.override-badge {
+		display: inline-block;
+		padding: 0.3rem 0.75rem;
+		border: 1px solid var(--color-draft-border);
+		border-radius: 999px;
+		background: var(--color-draft-bg);
+		color: var(--color-draft-text);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.status-banner {
+		margin-bottom: 1.5rem;
+		padding: 0.95rem 1.15rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	.status-banner p {
+		margin: 0;
+	}
+
+	.status-banner--success {
+		border-color: #9ec4aa;
+		background: #eef7f0;
+		color: #19452a;
+	}
+
+	.status-banner--info {
+		border-color: var(--color-border);
+		background: var(--color-surface);
+		color: var(--color-ink);
+	}
+
+	.status-banner--warning {
+		border-color: var(--color-draft-border);
+		background: var(--color-draft-bg);
+		color: var(--color-draft-text);
+	}
+
+	.status-banner--error {
+		border-color: #dfa3a3;
+		background: #fdf0f0;
+		color: #7a1c1c;
+	}
+
+	.errors-title {
+		font-weight: 700;
+		margin-bottom: 0.45rem !important;
+	}
+
+	.errors-list {
+		margin: 0;
+		padding-left: 1.25rem;
+	}
+
+	.errors-list li + li {
+		margin-top: 0.25rem;
+	}
+
+	.editor-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+
+	.editor-section {
+		padding: 1.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+	}
+
+	.section-header {
+		margin-bottom: 1rem;
+	}
+
+	.section-title {
+		margin: 0 0 0.85rem;
+		font-family: var(--font-heading);
+		font-size: 1.25rem;
+		line-height: 1.3;
+	}
+
+	.section-header .section-title {
+		margin-bottom: 0.35rem;
+	}
+
+	.section-help {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+	}
+
+	.section-help code {
+		padding: 0.1rem 0.3rem;
+		border-radius: 0.25rem;
+		background: var(--color-chip);
+		font-size: 0.85em;
+	}
+
+	.field-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		min-width: 0;
+	}
+
+	.editor-section > .field-group + .field-group,
+	.editor-section > .field-group + .field-grid-3,
+	.editor-section > .field-grid-3 + .tags-fieldset {
+		margin-top: 1rem;
+	}
+
+	.field-label {
+		color: var(--color-ink);
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+
+	.field-hint {
+		color: var(--color-muted);
+		font-weight: 400;
+		font-size: 0.8125rem;
+	}
+
+	.field-input {
+		width: 100%;
+		min-width: 0;
+		padding: 0.55rem 0.7rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-surface);
+		color: var(--color-ink);
+		font-family: inherit;
+		font-size: 0.9375rem;
+		line-height: 1.4;
+	}
+
+	.field-input:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 1px;
+		border-color: var(--color-accent);
+	}
+
+	.field-input:disabled {
+		background: var(--color-bg);
+		color: var(--color-muted);
+		cursor: not-allowed;
+		opacity: 0.65;
+	}
+
+	.field-textarea {
+		resize: vertical;
+	}
+
+	.field-grid-3 {
+		display: grid;
+		gap: 0.9rem;
+	}
+
+	.tags-fieldset {
+		margin: 1rem 0 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.tags-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+		gap: 0.5rem;
+		margin-top: 0.45rem;
+	}
+
+	.tag-checkbox {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.45rem 0.65rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		font-size: 0.9rem;
+		cursor: pointer;
+	}
+
+	.tag-checkbox input {
+		accent-color: var(--color-accent);
+		width: 1rem;
+		height: 1rem;
+		flex-shrink: 0;
+	}
+
+	.repeatable-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+	}
+
+	.ingredient-row,
+	.video-row {
+		padding: 0.9rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.65rem;
+		background: var(--color-bg);
+	}
+
+	.ingredient-row--to-taste .ing-col-grams,
+	.ingredient-row--to-taste .ing-col-food {
+		opacity: 0.6;
+	}
+
+	.ingredient-row-grid {
+		display: grid;
+		gap: 0.75rem;
+	}
+
+	.ing-col-remove {
+		display: flex;
+		align-items: flex-end;
+		justify-content: flex-end;
+	}
+
+	.video-row-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+		padding-bottom: 0.55rem;
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.video-row-title {
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--color-ink);
+	}
+
+	.video-row-controls {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.video-row-grid {
+		display: grid;
+		gap: 0.75rem;
+	}
+
+	.section-actions {
+		margin-top: 1rem;
+	}
+
+	.editor-footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 1.15rem 1.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+	}
+
+	.publish-checkbox {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.publish-checkbox input {
+		accent-color: var(--color-accent);
+		width: 1.1rem;
+		height: 1.1rem;
+		flex-shrink: 0;
+	}
+
+	.footer-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+
+	.reset-section {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-top: 1.75rem;
+		padding: 1.15rem 1.25rem;
+		border: 1px solid #e7c5c0;
+		border-radius: 0.875rem;
+		background: var(--color-spice-soft);
+	}
+
+	.reset-title {
+		margin: 0 0 0.2rem;
+		font-family: var(--font-heading);
+		font-size: 1.05rem;
+		color: #7a1c1c;
+	}
+
+	.reset-help {
+		margin: 0;
+		color: #6b2b24;
+		font-size: 0.875rem;
+		max-width: 38rem;
+	}
+
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.55rem 1rem;
+		border: 1px solid transparent;
+		border-radius: 0.5rem;
+		font-family: inherit;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.2;
+		cursor: pointer;
+		transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+	}
+
+	.btn:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.btn:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
+	.btn--primary {
+		background: var(--color-accent);
+		color: #ffffff;
+		padding: 0.65rem 1.35rem;
+	}
+
+	.btn--primary:hover:not(:disabled) {
+		background: #163a25;
+	}
+
+	.btn--secondary {
+		border-color: var(--color-accent);
+		background: var(--color-surface);
+		color: var(--color-accent);
+	}
+
+	.btn--secondary:hover:not(:disabled) {
+		background: var(--color-accent-soft);
+	}
+
+	.btn--icon {
+		min-width: 2rem;
+		padding: 0.35rem 0.55rem;
+		border-color: var(--color-border);
+		background: var(--color-surface);
+		color: var(--color-ink);
+		font-size: 0.875rem;
+	}
+
+	.btn--icon:hover:not(:disabled) {
+		border-color: var(--color-accent);
+		color: var(--color-accent);
+	}
+
+	.btn--danger-subtle {
+		padding: 0.45rem 0.75rem;
+		border-color: #dfa3a3;
+		background: var(--color-surface);
+		color: #8b2020;
+		font-size: 0.875rem;
+	}
+
+	.btn--danger-subtle:hover:not(:disabled) {
+		background: #fdf0f0;
+	}
+
+	.btn--danger {
+		border-color: var(--color-spice);
+		background: var(--color-spice);
+		color: #ffffff;
+	}
+
+	.btn--danger:hover:not(:disabled) {
+		background: #a93221;
+	}
+
+	@media (min-width: 40rem) {
+		.editor-section {
+			padding: 1.5rem;
+		}
+
+		.field-grid-3 {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.ingredient-row-grid {
+			grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 1.4fr);
+			align-items: end;
+		}
+
+		.ing-col-note {
+			grid-column: 1 / 4;
+		}
+
+		.ing-col-remove {
+			grid-column: 4 / 5;
+		}
+
+		.video-row-grid {
+			grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr);
+		}
+	}
+</style>

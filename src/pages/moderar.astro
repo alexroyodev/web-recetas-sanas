@@ -1,7 +1,8 @@
 ---
 /**
- * Private moderation queue for creator video submissions and new recipe proposals
- * (spec 005: RF-12–RF-18, RNF-1, RNF-3; spec 010: RF-4, RF-5).
+ * Private administration panel for creator video submissions, new recipe proposals,
+ * and catalog dish management (spec 005: RF-12–RF-18; spec 010: RF-4, RF-5;
+ * spec 011: RF-1, RF-2).
  *
  * - Runs on demand (`prerender = false`).
  * - Protected by HTTP Basic Auth verified in constant time; fails closed (503) if credentials
@@ -9,58 +10,37 @@
  * - Always sends `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
  * - Verifies same-origin (`Origin` / `Referer`) on `POST` actions and uses PRG redirects.
  */
-import { MODERATION_PASSWORD, MODERATION_USER } from 'astro:env/server';
-import { getEffectiveDishVideos, getPublishedDishIdsAndVideos } from '../data/catalog';
+import { PRIVATE_HEADERS, isSameOrigin, requireAdminAuth } from '../data/admin-auth';
+import {
+	getEffectiveDishVideos,
+	getPublishedDishes,
+	getPublishedDishIdsAndVideos,
+} from '../data/catalog';
 import { getSubmissionsStore, triggerDeployHook } from '../data/submissions-store';
 import Layout from '../layouts/Layout.astro';
 import { formatRecipeDraftYaml } from '../lib/recipe-submissions';
-import {
-	applyVideoApproval,
-	isValidBasicCredentials,
-	parseBasicAuthHeader,
-	type StoredDishVideo,
-} from '../lib/submissions';
+import { applyVideoApproval, type StoredDishVideo } from '../lib/submissions';
 import { DISH_TAG_LABELS } from '../lib/tags';
 import { PLATFORM_LABELS, parseVideoUrl, videoKey } from '../lib/video-url';
 import { MAX_VIDEOS } from '../lib/videos';
 
 export const prerender = false;
 
-const PRIVATE_HEADERS = {
-	'Cache-Control': 'no-store',
-	'X-Robots-Tag': 'noindex, nofollow',
-} as const;
-
 Astro.response.headers.set('Cache-Control', PRIVATE_HEADERS['Cache-Control']);
 Astro.response.headers.set('X-Robots-Tag', PRIVATE_HEADERS['X-Robots-Tag']);
 
-const expectedUser = MODERATION_USER;
-const expectedPassword = MODERATION_PASSWORD;
-
-// Fail closed: never expose an unprotected moderation queue (RF-12).
-if (
-	typeof expectedUser !== 'string' ||
-	expectedUser.trim() === '' ||
-	typeof expectedPassword !== 'string' ||
-	expectedPassword.trim() === ''
-) {
-	return new Response(null, { status: 503, headers: PRIVATE_HEADERS });
+const authError = requireAdminAuth(Astro.request);
+if (authError) {
+	return authError;
 }
 
-const providedCredentials = parseBasicAuthHeader(Astro.request.headers.get('authorization'));
-if (
-	!isValidBasicCredentials(providedCredentials, {
-		user: expectedUser,
-		password: expectedPassword,
-	})
-) {
-	return new Response(null, {
-		status: 401,
-		headers: {
-			...PRIVATE_HEADERS,
-			'WWW-Authenticate': 'Basic realm="Moderacion Peca Sano"',
-		},
-	});
+type AdminTab = 'videos' | 'recipes' | 'dishes';
+
+function parseAdminTab(raw: unknown): AdminTab {
+	if (raw === 'recipes' || raw === 'dishes' || raw === 'videos') {
+		return raw;
+	}
+	return 'videos';
 }
 
 function redirectToQueue(params: Record<string, string>): Response {
@@ -74,22 +54,6 @@ function redirectToQueue(params: Record<string, string>): Response {
 	});
 }
 
-function isSameOrigin(request: Request, expectedOrigin: string): boolean {
-	const originHeader = request.headers.get('origin');
-	if (originHeader) {
-		return originHeader === expectedOrigin;
-	}
-	const refererHeader = request.headers.get('referer');
-	if (refererHeader) {
-		try {
-			return new URL(refererHeader).origin === expectedOrigin;
-		} catch {
-			return false;
-		}
-	}
-	return false;
-}
-
 const store = getSubmissionsStore();
 if (store === null) {
 	return new Response(null, { status: 503, headers: PRIVATE_HEADERS });
@@ -100,16 +64,19 @@ if (Astro.request.method === 'POST') {
 		return new Response(null, { status: 403, headers: PRIVATE_HEADERS });
 	}
 
+	const fallbackTab = parseAdminTab(Astro.url.searchParams.get('tab'));
+
 	let formData: FormData;
 	try {
 		formData = await Astro.request.formData();
 	} catch {
-		return redirectToQueue({ msg: 'invalid_action' });
+		return redirectToQueue({ tab: fallbackTab, msg: 'invalid_action' });
 	}
 
 	const rawId = formData.get('id');
 	const rawAction = formData.get('action');
 	const rawReplaceKey = formData.get('replaceVideoKey');
+	const rawTab = formData.get('tab');
 
 	const id = typeof rawId === 'string' ? rawId.trim() : '';
 	const action = typeof rawAction === 'string' ? rawAction.trim() : '';
@@ -117,9 +84,30 @@ if (Astro.request.method === 'POST') {
 
 	const isVideoAction = action === 'approve' || action === 'reject';
 	const isRecipeAction = action === 'approve_recipe' || action === 'reject_recipe';
+	const isDeployAction = action === 'trigger_deploy';
+
+	const tab: AdminTab =
+		rawTab === 'videos' || rawTab === 'recipes' || rawTab === 'dishes'
+			? rawTab
+			: isRecipeAction
+				? 'recipes'
+				: isVideoAction
+					? 'videos'
+					: fallbackTab;
+
+	if (isDeployAction) {
+		const hookResult = await triggerDeployHook();
+		if (!hookResult.triggered) {
+			return redirectToQueue({ tab, msg: 'deploy_not_configured' });
+		}
+		if (!hookResult.ok) {
+			return redirectToQueue({ tab, msg: 'deploy_failed' });
+		}
+		return redirectToQueue({ tab, msg: 'deploy_triggered' });
+	}
 
 	if (!id || (!isVideoAction && !isRecipeAction)) {
-		return redirectToQueue({ msg: 'invalid_action' });
+		return redirectToQueue({ tab, msg: 'invalid_action' });
 	}
 
 	try {
@@ -128,7 +116,7 @@ if (Astro.request.method === 'POST') {
 		if (isRecipeAction) {
 			const recipe = await store.getRecipeSubmissionById(id);
 			if (!recipe || recipe.status !== 'pendiente') {
-				return redirectToQueue({ msg: 'not_found' });
+				return redirectToQueue({ tab, msg: 'not_found' });
 			}
 
 			if (action === 'reject_recipe') {
@@ -136,36 +124,37 @@ if (Astro.request.method === 'POST') {
 					moderatedAt: nowIso,
 				});
 				if (!updated) {
-					return redirectToQueue({ msg: 'not_found' });
+					return redirectToQueue({ tab, msg: 'not_found' });
 				}
-				return redirectToQueue({ msg: 'recipe_rejected' });
+				return redirectToQueue({ tab, msg: 'recipe_rejected' });
 			}
 
 			const updated = await store.markRecipeSubmissionStatus(id, 'aprobado', {
 				moderatedAt: nowIso,
 			});
 			if (!updated) {
-				return redirectToQueue({ msg: 'not_found' });
+				return redirectToQueue({ tab, msg: 'not_found' });
 			}
-			return redirectToQueue({ msg: 'recipe_approved' });
+			return redirectToQueue({ tab, msg: 'recipe_approved' });
 		}
 
 		const submission = await store.getSubmissionById(id);
 		if (!submission || submission.status !== 'pendiente') {
-			return redirectToQueue({ msg: 'not_found' });
+			return redirectToQueue({ tab, msg: 'not_found' });
 		}
 
 		if (action === 'reject') {
 			const updated = await store.markSubmissionStatus(id, 'rechazado', { moderatedAt: nowIso });
 			if (!updated) {
-				return redirectToQueue({ msg: 'not_found' });
+				return redirectToQueue({ tab, msg: 'not_found' });
 			}
-			return redirectToQueue({ msg: 'rejected' });
+			return redirectToQueue({ tab, msg: 'rejected' });
 		}
 
 		const currentVideos = await getEffectiveDishVideos(submission.dishId);
 		if (currentVideos === undefined) {
 			return redirectToQueue({
+				tab,
 				err: 'El plato asociado a este envío ya no existe o no está publicado.',
 			});
 		}
@@ -178,7 +167,7 @@ if (Astro.request.method === 'POST') {
 
 		const approval = applyVideoApproval(currentVideos, incoming, replaceVideoKey || undefined);
 		if (!approval.ok) {
-			return redirectToQueue({ err: approval.message });
+			return redirectToQueue({ tab, err: approval.message });
 		}
 
 		await store.setDishVideoOverride(submission.dishId, approval.videos);
@@ -189,19 +178,20 @@ if (Astro.request.method === 'POST') {
 				: {}),
 		});
 		if (!updated) {
-			return redirectToQueue({ msg: 'not_found' });
+			return redirectToQueue({ tab, msg: 'not_found' });
 		}
 
 		const hookResult = await triggerDeployHook();
 		if (hookResult.triggered && !hookResult.ok) {
-			return redirectToQueue({ msg: 'approved_hook_failed' });
+			return redirectToQueue({ tab, msg: 'approved_hook_failed' });
 		}
 		if (!hookResult.triggered) {
-			return redirectToQueue({ msg: 'approved_local' });
+			return redirectToQueue({ tab, msg: 'approved_local' });
 		}
-		return redirectToQueue({ msg: 'approved' });
+		return redirectToQueue({ tab, msg: 'approved' });
 	} catch {
 		return redirectToQueue({
+			tab,
 			err: 'No se pudo completar la operación en el almacén. Inténtalo de nuevo.',
 		});
 	}
@@ -237,6 +227,18 @@ const STATUS_MESSAGES: Record<string, Banner> = {
 		tone: 'info',
 		text: 'Propuesta de receta rechazada.',
 	},
+	deploy_triggered: {
+		tone: 'success',
+		text: 'Despliegue lanzado en Vercel. Los cambios estarán visibles en la web pública en unos minutos.',
+	},
+	deploy_not_configured: {
+		tone: 'warning',
+		text: 'No hay Deploy Hook configurado en este entorno. Lanza un redeploy manual en Vercel para publicar cambios.',
+	},
+	deploy_failed: {
+		tone: 'error',
+		text: 'No se pudo lanzar el despliegue automático en Vercel. Inténtalo de nuevo o haz un redeploy manual desde Vercel.',
+	},
 	not_found: {
 		tone: 'warning',
 		text: 'Ese envío ya no existe o ya fue moderado anteriormente.',
@@ -247,6 +249,7 @@ const STATUS_MESSAGES: Record<string, Banner> = {
 	},
 };
 
+const activeTab = parseAdminTab(Astro.url.searchParams.get('tab'));
 const msgParam = Astro.url.searchParams.get('msg')?.trim() ?? '';
 const errParam = Astro.url.searchParams.get('err')?.trim().slice(0, 300) ?? '';
 
@@ -257,10 +260,20 @@ if (errParam) {
 	banner = STATUS_MESSAGES[msgParam]!;
 }
 
-const [pendingSubmissions, pendingRecipes, publishedMap] = await Promise.all([
+const [
+	pendingSubmissions,
+	pendingRecipes,
+	publishedMap,
+	publishedDishes,
+	dishOverrides,
+	videoOverrides,
+] = await Promise.all([
 	store.listPendingSubmissions(),
 	store.listPendingRecipeSubmissions(),
 	getPublishedDishIdsAndVideos(),
+	getPublishedDishes(),
+	store.getDishOverrides(),
+	store.getDishVideoOverrides(),
 ]);
 
 const dateTimeFormatter = new Intl.DateTimeFormat('es-ES', {
@@ -314,6 +327,7 @@ const queueItems = pendingSubmissions.map((sub) => {
 			: 'No',
 	};
 });
+
 const recipeQueueItems = pendingRecipes.map((recipe) => ({
 	recipe,
 	draftYaml: formatRecipeDraftYaml(recipe),
@@ -323,24 +337,69 @@ const recipeQueueItems = pendingRecipes.map((recipe) => ({
 		: 'No',
 }));
 
-const totalPending = queueItems.length + recipeQueueItems.length;
+const managedDishes = publishedDishes.map((dish) => {
+	const dishOverride = dishOverrides.get(dish.id);
+	const effectiveVideos = videoOverrides.get(dish.id) ?? dishOverride?.videos ?? dish.videos;
+	return {
+		id: dish.id,
+		name: dishOverride?.name ?? dish.name,
+		tags: dishOverride?.tags ?? dish.tags,
+		effectiveVideoCount: effectiveVideos.length,
+		isFull: effectiveVideos.length >= MAX_VIDEOS,
+		hasOverride: dishOverride !== undefined,
+	};
+});
 ---
 
 <Layout
-	title="Moderación de propuestas"
-	description="Cola privada de moderación de vídeos y recetas propuestos por visitantes y creadores."
+	title="Panel de administración"
+	description="Panel privado de moderación de propuestas y gestión del catálogo de recetas de Peca Sano."
 	noindex={true}
 >
 	<section class="moderation-page" aria-labelledby="moderation-title">
 		<header class="page-header">
-			<div>
+			<div class="header-copy">
 				<p class="eyebrow">Área privada</p>
-				<h1 id="moderation-title">Moderación de propuestas</h1>
+				<h1 id="moderation-title">Panel de administración</h1>
+				<p class="header-subtitle">Peca Sano · Moderación y gestión del catálogo</p>
 			</div>
-			<p class="pending-counter" aria-live="polite">
-				{totalPending === 1 ? '1 envío pendiente' : `${totalPending} envíos pendientes`}
-			</p>
+			<form method="post" action="/moderar" class="deploy-form">
+				<input type="hidden" name="action" value="trigger_deploy" />
+				<input type="hidden" name="tab" value={activeTab} />
+				<button type="submit" class="deploy-btn">Publicar cambios en Vercel</button>
+			</form>
 		</header>
+
+		<nav class="admin-tabs" aria-label="Secciones del panel">
+			<a
+				href="/moderar?tab=videos"
+				class:list={['admin-tab', activeTab === 'videos' && 'admin-tab--active']}
+				aria-current={activeTab === 'videos' ? 'page' : undefined}
+			>
+				<span>Vídeos propuestos</span>
+				<span class:list={['tab-badge', queueItems.length > 0 && 'tab-badge--pending']}>
+					{queueItems.length}
+				</span>
+			</a>
+			<a
+				href="/moderar?tab=recipes"
+				class:list={['admin-tab', activeTab === 'recipes' && 'admin-tab--active']}
+				aria-current={activeTab === 'recipes' ? 'page' : undefined}
+			>
+				<span>Recetas propuestas</span>
+				<span class:list={['tab-badge', recipeQueueItems.length > 0 && 'tab-badge--pending']}>
+					{recipeQueueItems.length}
+				</span>
+			</a>
+			<a
+				href="/moderar?tab=dishes"
+				class:list={['admin-tab', activeTab === 'dishes' && 'admin-tab--active']}
+				aria-current={activeTab === 'dishes' ? 'page' : undefined}
+			>
+				<span>Gestionar recetas</span>
+				<span class="tab-badge">{publishedDishes.length}</span>
+			</a>
+		</nav>
 
 		{
 			banner && (
@@ -353,93 +412,295 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 			)
 		}
 
-		<section class="videos-section" aria-labelledby="videos-pendientes">
-			<h2 id="videos-pendientes" class="section-heading">
-				Vídeos propuestos pendientes ({queueItems.length})
-			</h2>
+		{
+			activeTab === 'videos' && (
+				<section class="videos-section" aria-labelledby="videos-pendientes">
+					<h2 id="videos-pendientes" class="section-heading">
+						Vídeos propuestos pendientes ({queueItems.length})
+					</h2>
 
-			{
-				queueItems.length === 0 ? (
-					<div class="empty-state" role="status">
-						<p class="empty-state-title">No hay envíos pendientes.</p>
-						<p class="empty-state-hint">
-							Cuando alguien proponga un vídeo desde la ficha de un plato, aparecerá aquí para
-							revisarlo.
-						</p>
-					</div>
-				) : (
-					<ol class="submission-list">
-						{queueItems.map(
-							({
-								sub,
-								dishExists,
-								dishName,
-								publishedCount,
-								needsReplacement,
-								publishedOptions,
-								receivedLabel,
-								consentLabel,
-							}) => (
-								<li class="submission-item">
-									<article class="submission-card" aria-labelledby={`submission-heading-${sub.id}`}>
-										<header class="card-header">
-											<h3 id={`submission-heading-${sub.id}`} class="dish-title">
-												{dishExists ? (
-													<a
-														href={`/platos/${sub.dishId}/`}
-														target="_blank"
-														rel="noopener noreferrer"
-													>
-														{dishName}
-													</a>
-												) : (
-													<span>{dishName}</span>
-												)}
-											</h3>
-											<span
-												class:list={[
-													'video-count-badge',
-													needsReplacement && 'video-count-badge--full',
-												]}
-											>
-												{publishedCount} / {MAX_VIDEOS} vídeos publicados
-											</span>
-										</header>
+					{queueItems.length === 0 ? (
+						<div class="empty-state" role="status">
+							<p class="empty-state-title">No hay envíos pendientes.</p>
+							<p class="empty-state-hint">
+								Cuando alguien proponga un vídeo desde la ficha de un plato, aparecerá aquí para
+								revisarlo.
+							</p>
+						</div>
+					) : (
+						<ol class="submission-list">
+							{queueItems.map(
+								({
+									sub,
+									dishExists,
+									dishName,
+									publishedCount,
+									needsReplacement,
+									publishedOptions,
+									receivedLabel,
+									consentLabel,
+								}) => (
+									<li class="submission-item">
+										<article class="submission-card" aria-labelledby={`submission-heading-${sub.id}`}>
+											<header class="card-header">
+												<h3 id={`submission-heading-${sub.id}`} class="dish-title">
+													{dishExists ? (
+														<a
+															href={`/platos/${sub.dishId}/`}
+															target="_blank"
+															rel="noopener noreferrer"
+														>
+															{dishName}
+														</a>
+													) : (
+														<span>{dishName}</span>
+													)}
+												</h3>
+												<span
+													class:list={[
+														'video-count-badge',
+														needsReplacement && 'video-count-badge--full',
+													]}
+												>
+													{publishedCount} / {MAX_VIDEOS} vídeos publicados
+												</span>
+											</header>
 
-										<dl class="submission-meta">
-											<div class="meta-row">
-												<dt>Vídeo propuesto</dt>
-												<dd>
-													<a
-														href={sub.url}
-														target="_blank"
-														rel="noopener noreferrer"
-														class="external-url"
-													>
-														{sub.url}
-													</a>
-												</dd>
-											</div>
-
-											<div class="meta-row">
-												<dt>Creador</dt>
-												<dd>
-													<span class="creator-name">{sub.creator}</span>
-													<span class="platform-chip">{PLATFORM_LABELS[sub.platform]}</span>
-												</dd>
-											</div>
-
-											{sub.profile && (
+											<dl class="submission-meta">
 												<div class="meta-row">
-													<dt>Perfil del creador</dt>
+													<dt>Vídeo propuesto</dt>
 													<dd>
 														<a
-															href={sub.profile}
+															href={sub.url}
 															target="_blank"
 															rel="noopener noreferrer"
 															class="external-url"
 														>
-															{sub.profile}
+															{sub.url}
+														</a>
+													</dd>
+												</div>
+
+												<div class="meta-row">
+													<dt>Creador</dt>
+													<dd>
+														<span class="creator-name">{sub.creator}</span>
+														<span class="platform-chip">{PLATFORM_LABELS[sub.platform]}</span>
+													</dd>
+												</div>
+
+												{sub.profile && (
+													<div class="meta-row">
+														<dt>Perfil del creador</dt>
+														<dd>
+															<a
+																href={sub.profile}
+																target="_blank"
+																rel="noopener noreferrer"
+																class="external-url"
+															>
+																{sub.profile}
+															</a>
+														</dd>
+													</div>
+												)}
+
+												<div class="meta-row">
+													<dt>Correo del remitente</dt>
+													<dd class="break-text">{sub.email}</dd>
+												</div>
+
+												<div class="meta-row">
+													<dt>Comunicaciones futuras</dt>
+													<dd>{consentLabel}</dd>
+												</div>
+
+												{sub.note && (
+													<div class="meta-row">
+														<dt>Nota breve</dt>
+														<dd class="note-text">{sub.note}</dd>
+													</div>
+												)}
+
+												<div class="meta-row">
+													<dt>Recibido</dt>
+													<dd>
+														<time datetime={sub.createdAt}>{receivedLabel}</time>
+													</dd>
+												</div>
+											</dl>
+
+											<div class="card-actions">
+												<form method="post" action="/moderar" class="approve-form">
+													<input type="hidden" name="id" value={sub.id} />
+													<input type="hidden" name="action" value="approve" />
+													<input type="hidden" name="tab" value="videos" />
+
+													{needsReplacement && (
+														<fieldset class="replacement-fieldset">
+															<legend>
+																El plato ya tiene {MAX_VIDEOS} vídeos. Elige cuál sustituir:
+															</legend>
+															<div class="replacement-list">
+																{publishedOptions.map((opt, index) => (
+																	<label class="replacement-option">
+																		<input
+																			type="radio"
+																			name="replaceVideoKey"
+																			value={opt.key}
+																			required
+																		/>
+																		<span class="replacement-details">
+																			<span class="replacement-main">
+																				<strong>
+																					{index + 1}. {opt.creator}
+																				</strong>{' '}
+																				<span class="platform-chip">{opt.platformLabel}</span>
+																			</span>
+																			<a
+																				href={opt.url}
+																				target="_blank"
+																				rel="noopener noreferrer"
+																				class="replacement-link"
+																			>
+																				Ver vídeo actual
+																			</a>
+																		</span>
+																	</label>
+																))}
+															</div>
+														</fieldset>
+													)}
+
+													<div class="form-button-row">
+														<button type="submit" class="btn btn--approve">
+															Aprobar y publicar
+														</button>
+													</div>
+												</form>
+
+												<form method="post" action="/moderar" class="reject-form">
+													<input type="hidden" name="id" value={sub.id} />
+													<input type="hidden" name="action" value="reject" />
+													<input type="hidden" name="tab" value="videos" />
+													<button type="submit" class="btn btn--reject">
+														Rechazar
+													</button>
+												</form>
+											</div>
+										</article>
+									</li>
+								),
+							)}
+						</ol>
+					)}
+				</section>
+			)
+		}
+
+		{
+			activeTab === 'recipes' && (
+				<section class="recipes-section" aria-labelledby="recetas-pendientes">
+					<h2 id="recetas-pendientes" class="section-heading">
+						Recetas propuestas pendientes ({recipeQueueItems.length})
+					</h2>
+
+					{recipeQueueItems.length === 0 ? (
+						<div class="empty-state" role="status">
+							<p class="empty-state-title">No hay recetas propuestas pendientes.</p>
+							<p class="empty-state-hint">
+								Cuando alguien proponga una receta nueva desde /proponer-receta, aparecerá aquí para
+								revisarla.
+							</p>
+						</div>
+					) : (
+						<ol class="submission-list">
+							{recipeQueueItems.map(({ recipe, draftYaml, receivedLabel, consentLabel }) => (
+								<li class="submission-item">
+									<article class="submission-card" aria-labelledby={`recipe-heading-${recipe.id}`}>
+										<header class="card-header">
+											<h3 id={`recipe-heading-${recipe.id}`} class="dish-title">
+												{recipe.name}
+											</h3>
+											<span class="video-count-badge">
+												{recipe.servings === 1 ? '1 ración' : `${recipe.servings} raciones`} ·{' '}
+												{recipe.totalMinutes} min · {recipe.difficulty}
+											</span>
+										</header>
+
+										<dl class="submission-meta">
+											{recipe.description && (
+												<div class="meta-row">
+													<dt>Descripción breve</dt>
+													<dd>{recipe.description}</dd>
+												</div>
+											)}
+
+											{recipe.tags.length > 0 && (
+												<div class="meta-row">
+													<dt>Temáticas</dt>
+													<dd>
+														<ul class="tag-list">
+															{recipe.tags.map((tag) => (
+																<li class="tag-chip">{DISH_TAG_LABELS[tag]}</li>
+															))}
+														</ul>
+													</dd>
+												</div>
+											)}
+
+											<div class="meta-row">
+												<dt>Raciones, tiempo y dificultad</dt>
+												<dd>
+													{recipe.servings === 1 ? '1 ración' : `${recipe.servings} raciones`} ·{' '}
+													{recipe.totalMinutes} min · Dificultad {recipe.difficulty}
+												</dd>
+											</div>
+
+											<div class="meta-row">
+												<dt>Ingredientes y cantidades</dt>
+												<dd class="note-text">{recipe.ingredientsText}</dd>
+											</div>
+
+											<div class="meta-row">
+												<dt>Pasos de preparación</dt>
+												<dd class="note-text">{recipe.stepsText}</dd>
+											</div>
+
+											{recipe.videoUrl && (
+												<div class="meta-row">
+													<dt>Vídeo (opcional)</dt>
+													<dd>
+														<a
+															href={recipe.videoUrl}
+															target="_blank"
+															rel="noopener noreferrer"
+															class="external-url"
+														>
+															{recipe.videoUrl}
+														</a>
+													</dd>
+												</div>
+											)}
+
+											<div class="meta-row">
+												<dt>Autor / creador</dt>
+												<dd>
+													<span class="creator-name">{recipe.creator}</span>
+												</dd>
+											</div>
+
+											{recipe.profile && (
+												<div class="meta-row">
+													<dt>Perfil del creador</dt>
+													<dd>
+														<a
+															href={recipe.profile}
+															target="_blank"
+															rel="noopener noreferrer"
+															class="external-url"
+														>
+															{recipe.profile}
 														</a>
 													</dd>
 												</div>
@@ -447,7 +708,7 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 
 											<div class="meta-row">
 												<dt>Correo del remitente</dt>
-												<dd class="break-text">{sub.email}</dd>
+												<dd class="break-text">{recipe.email}</dd>
 											</div>
 
 											<div class="meta-row">
@@ -455,72 +716,35 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 												<dd>{consentLabel}</dd>
 											</div>
 
-											{sub.note && (
-												<div class="meta-row">
-													<dt>Nota breve</dt>
-													<dd class="note-text">{sub.note}</dd>
-												</div>
-											)}
-
 											<div class="meta-row">
 												<dt>Recibido</dt>
 												<dd>
-													<time datetime={sub.createdAt}>{receivedLabel}</time>
+													<time datetime={recipe.createdAt}>{receivedLabel}</time>
 												</dd>
 											</div>
 										</dl>
 
+										<details class="yaml-draft">
+											<summary>Ver borrador YAML</summary>
+											<pre class="yaml-code"><code>{draftYaml}</code></pre>
+										</details>
+
 										<div class="card-actions">
 											<form method="post" action="/moderar" class="approve-form">
-												<input type="hidden" name="id" value={sub.id} />
-												<input type="hidden" name="action" value="approve" />
-
-												{needsReplacement && (
-													<fieldset class="replacement-fieldset">
-														<legend>
-															El plato ya tiene {MAX_VIDEOS} vídeos. Elige cuál sustituir:
-														</legend>
-														<div class="replacement-list">
-															{publishedOptions.map((opt, index) => (
-																<label class="replacement-option">
-																	<input
-																		type="radio"
-																		name="replaceVideoKey"
-																		value={opt.key}
-																		required
-																	/>
-																	<span class="replacement-details">
-																		<span class="replacement-main">
-																			<strong>
-																				{index + 1}. {opt.creator}
-																			</strong>{' '}
-																			<span class="platform-chip">{opt.platformLabel}</span>
-																		</span>
-																		<a
-																			href={opt.url}
-																			target="_blank"
-																			rel="noopener noreferrer"
-																			class="replacement-link"
-																		>
-																			Ver vídeo actual
-																		</a>
-																	</span>
-																</label>
-															))}
-														</div>
-													</fieldset>
-												)}
-
+												<input type="hidden" name="id" value={recipe.id} />
+												<input type="hidden" name="action" value="approve_recipe" />
+												<input type="hidden" name="tab" value="recipes" />
 												<div class="form-button-row">
 													<button type="submit" class="btn btn--approve">
-														Aprobar y publicar
+														Marcar como aprobada
 													</button>
 												</div>
 											</form>
 
 											<form method="post" action="/moderar" class="reject-form">
-												<input type="hidden" name="id" value={sub.id} />
-												<input type="hidden" name="action" value="reject" />
+												<input type="hidden" name="id" value={recipe.id} />
+												<input type="hidden" name="action" value="reject_recipe" />
+												<input type="hidden" name="tab" value="recipes" />
 												<button type="submit" class="btn btn--reject">
 													Rechazar
 												</button>
@@ -528,175 +752,94 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 										</div>
 									</article>
 								</li>
-							),
-						)}
-					</ol>
-				)
-			}
-		</section>
+							))}
+						</ol>
+					)}
+				</section>
+			)
+		}
 
-		<section class="recipes-section" aria-labelledby="recetas-pendientes">
-			<h2 id="recetas-pendientes" class="section-heading">
-				Recetas propuestas pendientes ({recipeQueueItems.length})
-			</h2>
+		{
+			activeTab === 'dishes' && (
+				<section class="dishes-section" aria-labelledby="gestionar-recetas">
+					<h2 id="gestionar-recetas" class="section-heading">
+						Recetas publicadas ({managedDishes.length})
+					</h2>
 
-			{
-				recipeQueueItems.length === 0 ? (
-					<div class="empty-state" role="status">
-						<p class="empty-state-title">No hay recetas propuestas pendientes.</p>
-						<p class="empty-state-hint">
-							Cuando alguien proponga una receta nueva desde /proponer-receta, aparecerá aquí para
-							revisarla.
-						</p>
-					</div>
-				) : (
-					<ol class="submission-list">
-						{recipeQueueItems.map(({ recipe, draftYaml, receivedLabel, consentLabel }) => (
-							<li class="submission-item">
-								<article class="submission-card" aria-labelledby={`recipe-heading-${recipe.id}`}>
-									<header class="card-header">
-										<h3 id={`recipe-heading-${recipe.id}`} class="dish-title">
-											{recipe.name}
-										</h3>
-										<span class="video-count-badge">
-											{recipe.servings === 1 ? '1 ración' : `${recipe.servings} raciones`} ·{' '}
-											{recipe.totalMinutes} min · {recipe.difficulty}
-										</span>
-									</header>
+					{managedDishes.length === 0 ? (
+						<div class="empty-state" role="status">
+							<p class="empty-state-title">No hay recetas publicadas todavía.</p>
+							<p class="empty-state-hint">
+								Cuando publiques platos en el catálogo, aparecerán aquí para editarlos.
+							</p>
+						</div>
+					) : (
+						<ul class="dish-grid">
+							{managedDishes.map((dish) => (
+								<li class="dish-grid-item">
+									<article class="dish-card" aria-labelledby={`dish-heading-${dish.id}`}>
+										<div class="dish-card-top">
+											<h3 id={`dish-heading-${dish.id}`} class="dish-title">
+												<a
+													href={`/platos/${dish.id}/`}
+													target="_blank"
+													rel="noopener noreferrer"
+												>
+													{dish.name}
+												</a>
+											</h3>
+											<a
+												href={`/platos/${dish.id}/`}
+												target="_blank"
+												rel="noopener noreferrer"
+												class="public-page-link"
+											>
+												Ver ficha
+												<span class="sr-only"> pública de {dish.name} (nueva pestaña)</span>
+											</a>
+										</div>
 
-									<dl class="submission-meta">
-										{recipe.description && (
-											<div class="meta-row">
-												<dt>Descripción breve</dt>
-												<dd>{recipe.description}</dd>
-											</div>
+										<div class="dish-badges">
+											<span
+												class:list={[
+													'video-count-badge',
+													dish.isFull && 'video-count-badge--full',
+												]}
+											>
+												{dish.effectiveVideoCount} / {MAX_VIDEOS} vídeos
+											</span>
+											{dish.hasOverride && (
+												<span class="override-badge">Editada en panel</span>
+											)}
+										</div>
+
+										{dish.tags.length > 0 && (
+											<ul class="tag-list" aria-label="Temáticas">
+												{dish.tags.map((tag) => (
+													<li class="tag-chip">{DISH_TAG_LABELS[tag]}</li>
+												))}
+											</ul>
 										)}
 
-										{recipe.tags.length > 0 && (
-											<div class="meta-row">
-												<dt>Temáticas</dt>
-												<dd>
-													<ul class="tag-list">
-														{recipe.tags.map((tag) => (
-															<li class="tag-chip">{DISH_TAG_LABELS[tag]}</li>
-														))}
-													</ul>
-												</dd>
-											</div>
-										)}
-
-										<div class="meta-row">
-											<dt>Raciones, tiempo y dificultad</dt>
-											<dd>
-												{recipe.servings === 1 ? '1 ración' : `${recipe.servings} raciones`} ·{' '}
-												{recipe.totalMinutes} min · Dificultad {recipe.difficulty}
-											</dd>
+										<div class="dish-card-footer">
+											<a href={`/moderar/editar/${dish.id}`} class="btn btn--approve dish-edit-btn">
+												Editar receta
+											</a>
 										</div>
-
-										<div class="meta-row">
-											<dt>Ingredientes y cantidades</dt>
-											<dd class="note-text">{recipe.ingredientsText}</dd>
-										</div>
-
-										<div class="meta-row">
-											<dt>Pasos de preparación</dt>
-											<dd class="note-text">{recipe.stepsText}</dd>
-										</div>
-
-										{recipe.videoUrl && (
-											<div class="meta-row">
-												<dt>Vídeo (opcional)</dt>
-												<dd>
-													<a
-														href={recipe.videoUrl}
-														target="_blank"
-														rel="noopener noreferrer"
-														class="external-url"
-													>
-														{recipe.videoUrl}
-													</a>
-												</dd>
-											</div>
-										)}
-
-										<div class="meta-row">
-											<dt>Autor / creador</dt>
-											<dd>
-												<span class="creator-name">{recipe.creator}</span>
-											</dd>
-										</div>
-
-										{recipe.profile && (
-											<div class="meta-row">
-												<dt>Perfil del creador</dt>
-												<dd>
-													<a
-														href={recipe.profile}
-														target="_blank"
-														rel="noopener noreferrer"
-														class="external-url"
-													>
-														{recipe.profile}
-													</a>
-												</dd>
-											</div>
-										)}
-
-										<div class="meta-row">
-											<dt>Correo del remitente</dt>
-											<dd class="break-text">{recipe.email}</dd>
-										</div>
-
-										<div class="meta-row">
-											<dt>Comunicaciones futuras</dt>
-											<dd>{consentLabel}</dd>
-										</div>
-
-										<div class="meta-row">
-											<dt>Recibido</dt>
-											<dd>
-												<time datetime={recipe.createdAt}>{receivedLabel}</time>
-											</dd>
-										</div>
-									</dl>
-
-									<details class="yaml-draft">
-										<summary>Ver borrador YAML</summary>
-										<pre class="yaml-code"><code>{draftYaml}</code></pre>
-									</details>
-
-									<div class="card-actions">
-										<form method="post" action="/moderar" class="approve-form">
-											<input type="hidden" name="id" value={recipe.id} />
-											<input type="hidden" name="action" value="approve_recipe" />
-											<div class="form-button-row">
-												<button type="submit" class="btn btn--approve">
-													Marcar como aprobada
-												</button>
-											</div>
-										</form>
-
-										<form method="post" action="/moderar" class="reject-form">
-											<input type="hidden" name="id" value={recipe.id} />
-											<input type="hidden" name="action" value="reject_recipe" />
-											<button type="submit" class="btn btn--reject">
-												Rechazar
-											</button>
-										</form>
-									</div>
-								</article>
-							</li>
-						))}
-					</ol>
-				)
-			}
-		</section>
+									</article>
+								</li>
+							))}
+						</ul>
+					)}
+				</section>
+			)
+		}
 	</section>
 </Layout>
 
 <style>
 	.moderation-page {
-		max-width: 54rem;
+		max-width: 56rem;
 		margin-inline: auto;
 	}
 
@@ -705,10 +848,14 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 		flex-wrap: wrap;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 0.75rem 1.25rem;
-		margin-bottom: 1.5rem;
-		padding-bottom: 1rem;
+		gap: 1rem 1.5rem;
+		margin-bottom: 1.25rem;
+		padding-bottom: 1.15rem;
 		border-bottom: 1px solid var(--color-border);
+	}
+
+	.header-copy {
+		min-width: 0;
 	}
 
 	.eyebrow {
@@ -727,14 +874,107 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 		line-height: 1.2;
 	}
 
-	.pending-counter {
+	.header-subtitle {
+		margin: 0.3rem 0 0;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+
+	.deploy-form {
 		margin: 0;
-		padding: 0.35rem 0.75rem;
-		border-radius: 999px;
-		background: var(--color-chip);
+		flex: 0 0 auto;
+	}
+
+	.deploy-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 2.75rem;
+		padding: 0.55rem 1.1rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 0.5rem;
+		background: var(--color-surface);
+		color: var(--color-accent);
+		font-family: inherit;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.deploy-btn:hover {
+		background: var(--color-accent);
+		color: #ffffff;
+	}
+
+	.admin-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 1.5rem;
+		padding: 0.35rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+	}
+
+	.admin-tab {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		flex: 1 1 auto;
+		min-height: 2.75rem;
+		padding: 0.5rem 0.9rem;
+		border-radius: 0.5rem;
 		color: var(--color-ink);
 		font-size: 0.9375rem;
 		font-weight: 600;
+		text-decoration: none;
+		transition:
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.admin-tab:hover {
+		background: var(--color-chip);
+	}
+
+	.admin-tab--active {
+		background: var(--color-accent);
+		color: #ffffff;
+	}
+
+	.admin-tab--active:hover {
+		background: #173c26;
+		color: #ffffff;
+	}
+
+	.tab-badge {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 1.5rem;
+		height: 1.5rem;
+		padding: 0 0.45rem;
+		border-radius: 999px;
+		background: var(--color-chip);
+		color: var(--color-ink);
+		font-size: 0.8125rem;
+		font-weight: 700;
+		line-height: 1;
+	}
+
+	.tab-badge--pending {
+		background: var(--color-spice-soft);
+		color: var(--color-spice);
+	}
+
+	.admin-tab--active .tab-badge {
+		background: rgba(255, 255, 255, 0.2);
+		color: #ffffff;
 	}
 
 	.status-banner {
@@ -852,6 +1092,18 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 		border: 1px solid var(--color-draft-border);
 		background: var(--color-draft-bg);
 		color: var(--color-draft-text);
+	}
+
+	.override-badge {
+		display: inline-block;
+		padding: 0.25rem 0.65rem;
+		border: 1px solid #b8d3c1;
+		border-radius: 999px;
+		background: var(--color-accent-soft);
+		color: var(--color-accent);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		white-space: nowrap;
 	}
 
 	.submission-meta {
@@ -1008,6 +1260,7 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 		font-family: inherit;
 		font-size: 0.9375rem;
 		font-weight: 600;
+		text-decoration: none;
 		cursor: pointer;
 	}
 
@@ -1018,6 +1271,7 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 
 	.btn--approve:hover {
 		background: #245335;
+		color: #ffffff;
 	}
 
 	.btn--reject {
@@ -1028,10 +1282,6 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 
 	.btn--reject:hover {
 		background: #fdf0f0;
-	}
-
-	.videos-section + .recipes-section {
-		margin-top: 2.5rem;
 	}
 
 	.section-heading {
@@ -1080,6 +1330,80 @@ const totalPending = queueItems.length + recipeQueueItems.length;
 		overflow-x: auto;
 		font-size: 0.8125rem;
 		line-height: 1.5;
+	}
+
+	.dish-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	@media (min-width: 44rem) {
+		.dish-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	.dish-grid-item {
+		min-width: 0;
+	}
+
+	.dish-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		height: 100%;
+		padding: 1.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+	}
+
+	.dish-card-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.35rem 0.75rem;
+	}
+
+	.public-page-link {
+		font-size: 0.875rem;
+		font-weight: 600;
+		white-space: nowrap;
+		text-underline-offset: 0.2em;
+	}
+
+	.dish-badges {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.45rem;
+	}
+
+	.dish-card-footer {
+		margin-top: auto;
+		padding-top: 0.85rem;
+		border-top: 1px solid var(--color-border);
+	}
+
+	.dish-edit-btn {
+		width: 100%;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
 	}
 
 	a:focus-visible,

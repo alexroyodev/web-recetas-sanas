@@ -87,3 +87,15 @@ CREATE INDEX IF NOT EXISTS idx_recipe_submissions_status_created
 ALTER TABLE recipe_submissions ENABLE ROW LEVEL SECURITY;
 
 GRANT ALL ON TABLE public.recipe_submissions TO service_role;
+
+-- Ediciones completas de recetas desde el panel de administración — Spec 011
+CREATE TABLE IF NOT EXISTS dish_overrides (
+  dish_id TEXT PRIMARY KEY,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE dish_overrides ENABLE ROW LEVEL SECURITY;
+
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL ON TABLE public.dish_overrides TO service_role;

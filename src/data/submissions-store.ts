@@ -17,7 +17,8 @@ import {
   SUPABASE_URL,
   VERCEL_DEPLOY_HOOK_URL,
 } from 'astro:env/server';
-import type { Difficulty } from '../lib/dish-schema';
+import type { DishOverrideData } from '../lib/admin-dish';
+import { DIFFICULTIES, type Difficulty, type Ingredient } from '../lib/dish-schema';
 import type { RecipeSubmissionRecord } from '../lib/recipe-submissions';
 import type { StoredDishVideo, SubmissionRecord, SubmissionStatus } from '../lib/submissions';
 import { isDishTag, type DishTag } from '../lib/tags';
@@ -49,6 +50,10 @@ export type DeployHookResult = {
 };
 
 export interface SubmissionsStore {
+  getDishOverrides(): Promise<Map<string, DishOverrideData>>;
+  getDishOverride(dishId: string): Promise<DishOverrideData | undefined>;
+  setDishOverride(dishId: string, data: DishOverrideData): Promise<void>;
+  deleteDishOverride(dishId: string): Promise<void>;
   getDishVideoOverrides(): Promise<Map<string, StoredDishVideo[]>>;
   getDishVideoOverride(dishId: string): Promise<StoredDishVideo[] | undefined>;
   setDishVideoOverride(dishId: string, videos: readonly StoredDishVideo[]): Promise<void>;
@@ -94,6 +99,11 @@ type VideoSubmissionRow = {
 type DishVideoOverrideRow = {
   dish_id: string;
   videos: unknown;
+};
+
+type DishOverrideRow = {
+  dish_id: string;
+  data: unknown;
 };
 
 type RateLimitRow = {
@@ -142,6 +152,85 @@ function parseStoredVideos(raw: unknown): StoredDishVideo[] {
     videos.push(video);
   }
   return videos;
+}
+
+function sanitizeIngredient(ingredient: Ingredient): Ingredient {
+  const clean: Ingredient = { name: ingredient.name };
+  if (ingredient.toTaste === true) {
+    clean.toTaste = true;
+  } else if (ingredient.grams !== undefined) {
+    clean.grams = ingredient.grams;
+  }
+  if (typeof ingredient.food === 'string') clean.food = ingredient.food;
+  if (typeof ingredient.note === 'string') clean.note = ingredient.note;
+  return clean;
+}
+
+function sanitizeDishOverrideData(data: DishOverrideData): DishOverrideData {
+  const clean: DishOverrideData = {
+    name: data.name,
+    description: data.description,
+    totalMinutes: data.totalMinutes,
+    difficulty: data.difficulty,
+    servings: data.servings,
+    tags: [...data.tags],
+    ingredients: data.ingredients.map(sanitizeIngredient),
+    steps: [...data.steps],
+    videos: data.videos.map(sanitizeStoredVideo),
+  };
+  if (data.inspiredBy !== undefined) clean.inspiredBy = data.inspiredBy;
+  return clean;
+}
+
+function parseStoredDishOverride(raw: unknown): DishOverrideData | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const record = raw as Record<string, unknown>;
+  if (
+    typeof record.name !== 'string' ||
+    typeof record.description !== 'string' ||
+    typeof record.totalMinutes !== 'number' ||
+    typeof record.servings !== 'number' ||
+    typeof record.difficulty !== 'string' ||
+    !(DIFFICULTIES as readonly string[]).includes(record.difficulty) ||
+    !Array.isArray(record.ingredients) ||
+    !Array.isArray(record.steps)
+  ) {
+    return undefined;
+  }
+
+  const ingredients: Ingredient[] = [];
+  for (const item of record.ingredients) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) continue;
+    const ing = item as Record<string, unknown>;
+    if (typeof ing.name !== 'string') continue;
+    const clean: Ingredient = { name: ing.name };
+    if (ing.toTaste === true) {
+      clean.toTaste = true;
+    } else if (typeof ing.grams === 'number') {
+      clean.grams = ing.grams;
+    }
+    if (typeof ing.food === 'string') clean.food = ing.food;
+    if (typeof ing.note === 'string') clean.note = ing.note;
+    ingredients.push(clean);
+  }
+
+  const steps = record.steps.filter((step): step is string => typeof step === 'string');
+  const tags: DishTag[] = Array.isArray(record.tags) ? record.tags.filter(isDishTag) : [];
+  const videos = parseStoredVideos(record.videos);
+
+  const override: DishOverrideData = {
+    name: record.name,
+    description: record.description,
+    totalMinutes: record.totalMinutes,
+    difficulty: record.difficulty as Difficulty,
+    servings: record.servings,
+    tags,
+    ingredients,
+    steps,
+    videos,
+  };
+  if (typeof record.inspiredBy === 'string') override.inspiredBy = record.inspiredBy;
+  return override;
 }
 
 function rowToSubmissionRecord(row: VideoSubmissionRow): SubmissionRecord {
@@ -200,6 +289,58 @@ export class SupabaseSubmissionsStore implements SubmissionsStore {
     this.client = createClient(url, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+  }
+
+  async getDishOverrides(): Promise<Map<string, DishOverrideData>> {
+    const { data, error } = await this.client
+      .from('dish_overrides')
+      .select('dish_id, data');
+    if (error) {
+      throw new Error(`Error al leer ediciones de platos en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    const map = new Map<string, DishOverrideData>();
+    for (const row of (data ?? []) as DishOverrideRow[]) {
+      const parsed = parseStoredDishOverride(row.data);
+      if (parsed !== undefined) map.set(row.dish_id, parsed);
+    }
+    return map;
+  }
+
+  async getDishOverride(dishId: string): Promise<DishOverrideData | undefined> {
+    const { data, error } = await this.client
+      .from('dish_overrides')
+      .select('data')
+      .eq('dish_id', dishId)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Error al leer edición del plato en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    if (!data) return undefined;
+    return parseStoredDishOverride((data as { data: unknown }).data);
+  }
+
+  async setDishOverride(dishId: string, override: DishOverrideData): Promise<void> {
+    const { error } = await this.client.from('dish_overrides').upsert(
+      {
+        dish_id: dishId,
+        data: sanitizeDishOverrideData(override),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'dish_id' },
+    );
+    if (error) {
+      throw new Error(`Error al guardar edición del plato en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+  }
+
+  async deleteDishOverride(dishId: string): Promise<void> {
+    const { error } = await this.client
+      .from('dish_overrides')
+      .delete()
+      .eq('dish_id', dishId);
+    if (error) {
+      throw new Error(`Error al eliminar edición del plato en Supabase (${error.code ?? 'desconocido'}).`);
+    }
   }
 
   async getDishVideoOverrides(): Promise<Map<string, StoredDishVideo[]>> {
@@ -437,6 +578,7 @@ type LocalStoreData = {
   submissions: SubmissionRecord[];
   recipeSubmissions: RecipeSubmissionRecord[];
   overrides: Record<string, StoredDishVideo[]>;
+  dishOverrides: Record<string, DishOverrideData>;
   rateLimits: { ipHash: string; createdAt: string }[];
 };
 
@@ -444,6 +586,7 @@ const EMPTY_LOCAL_DATA: LocalStoreData = {
   submissions: [],
   recipeSubmissions: [],
   overrides: {},
+  dishOverrides: {},
   rateLimits: [],
 };
 
@@ -474,6 +617,12 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
           typeof parsed.overrides === 'object' && parsed.overrides !== null && !Array.isArray(parsed.overrides)
             ? parsed.overrides
             : {},
+        dishOverrides:
+          typeof parsed.dishOverrides === 'object' &&
+          parsed.dishOverrides !== null &&
+          !Array.isArray(parsed.dishOverrides)
+            ? parsed.dishOverrides
+            : {},
         rateLimits: Array.isArray(parsed.rateLimits) ? parsed.rateLimits : [],
       };
     } catch (err) {
@@ -482,6 +631,7 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
           submissions: [...EMPTY_LOCAL_DATA.submissions],
           recipeSubmissions: [...EMPTY_LOCAL_DATA.recipeSubmissions],
           overrides: { ...EMPTY_LOCAL_DATA.overrides },
+          dishOverrides: { ...EMPTY_LOCAL_DATA.dishOverrides },
           rateLimits: [...EMPTY_LOCAL_DATA.rateLimits],
         };
       }
@@ -501,6 +651,40 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
       () => undefined,
     );
     return next;
+  }
+
+  async getDishOverrides(): Promise<Map<string, DishOverrideData>> {
+    const data = await this.readData();
+    const map = new Map<string, DishOverrideData>();
+    for (const [dishId, override] of Object.entries(data.dishOverrides)) {
+      const parsed = parseStoredDishOverride(override);
+      if (parsed !== undefined) map.set(dishId, parsed);
+    }
+    return map;
+  }
+
+  async getDishOverride(dishId: string): Promise<DishOverrideData | undefined> {
+    const data = await this.readData();
+    if (!Object.hasOwn(data.dishOverrides, dishId)) return undefined;
+    return parseStoredDishOverride(data.dishOverrides[dishId]);
+  }
+
+  async setDishOverride(dishId: string, override: DishOverrideData): Promise<void> {
+    await this.withWriteLock(async () => {
+      const data = await this.readData();
+      data.dishOverrides[dishId] = sanitizeDishOverrideData(override);
+      await this.writeData(data);
+    });
+  }
+
+  async deleteDishOverride(dishId: string): Promise<void> {
+    await this.withWriteLock(async () => {
+      const data = await this.readData();
+      if (Object.hasOwn(data.dishOverrides, dishId)) {
+        delete data.dishOverrides[dishId];
+        await this.writeData(data);
+      }
+    });
   }
 
   async getDishVideoOverrides(): Promise<Map<string, StoredDishVideo[]>> {

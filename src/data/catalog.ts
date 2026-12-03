@@ -15,6 +15,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { ALLOW_DRAFT_LEGAL, LEGAL_OWNER_EMAIL, LEGAL_OWNER_NAME, VERCEL } from 'astro:env/server';
 import type { ImageMetadata } from 'astro';
+import { mergeDishOverrides } from '../lib/admin-dish';
 import {
   formatAllErrors,
   selectVisibleDishes,
@@ -92,8 +93,12 @@ async function readSite(): Promise<Site> {
   let rawEntries = entries.map(({ id, data }) => ({ id, data }));
   const store = getSubmissionsStore();
   if (store !== null) {
-    const overrides = await store.getDishVideoOverrides();
-    rawEntries = mergeDishVideos(rawEntries, overrides);
+    const [dishOverrides, videoOverrides] = await Promise.all([
+      store.getDishOverrides(),
+      store.getDishVideoOverrides(),
+    ]);
+    rawEntries = mergeDishOverrides(rawEntries, dishOverrides);
+    rawEntries = mergeDishVideos(rawEntries, videoOverrides);
   }
   const catalog = validateCatalog(rawEntries, new Set(photos.keys()), foods);
   if (legalErrors.length > 0 || foods.errors.length > 0 || catalog.errors.length > 0) {
