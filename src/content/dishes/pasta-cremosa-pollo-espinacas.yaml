@@ -1,0 +1,23 @@
+name: Pasta cremosa de pollo y espinacas
+description: Pasta integral al dente con pechuga de pollo dorada, tomate, espinacas tiernas y una salsa ligera de queso crema y ajo.
+inspiredBy: trattoria italiana
+totalMinutes: 25
+difficulty: fácil
+servings: 2
+tags: [italiana]
+ingredients:
+  - { name: Pasta integral, grams: 160, food: pasta-integral }
+  - { name: Pechuga de pollo, grams: 260, food: pechuga-de-pollo }
+  - { name: Espinacas frescas, grams: 100, food: espinacas }
+  - { name: Queso crema ligero, grams: 80, food: queso-crema-light }
+  - { name: Tomate, grams: 120, food: tomate }
+  - { name: Ajo, grams: 8, note: "2 dientes", food: ajo }
+  - { name: Aceite de oliva, grams: 10, food: aceite-de-oliva }
+  - { name: Sal y pimienta negra, toTaste: true }
+steps:
+  - Cuece la pasta integral en abundante agua con sal siguiendo las indicaciones del envase y reserva medio vaso del agua de cocción antes de escurrirla.
+  - Corta la pechuga de pollo en dados, pica el ajo y trocea el tomate.
+  - Calienta el aceite de oliva en una sartén amplia a fuego medio-alto, dora el pollo salpimentado 5 minutos y añade el ajo picado durante 1 minuto sin que se queme.
+  - Incorpora el tomate troceado y cocina 3 minutos; añade las espinacas frescas y remueve hasta que se reduzcan.
+  - Baja el fuego, agrega el queso crema ligero junto con un chorrito del agua de cocción reservada y mezcla hasta obtener una salsa cremosa.
+  - Incorpora la pasta escurrida, integra bien con la salsa ajustando el punto de sal y pimienta, y sirve al momento.

@@ -1,0 +1,26 @@
+name: Pizza rápida con base de yogur
+photo: pizza-proteica-con-base-de-yogur.jpg
+description: Pizza casera sin levadura con masa tierna de yogur y harina, cubierta de tomate, pollo a la plancha, espinacas y mozzarella gratinada.
+inspiredBy: pizzería italiana
+totalMinutes: 25
+difficulty: fácil
+servings: 2
+tags: [italiana, comida-rapida]
+ingredients:
+  - { name: Harina de trigo, grams: 150, food: harina-de-trigo }
+  - { name: Yogur desnatado natural, grams: 150, food: yogur-desnatado-natural }
+  - { name: Tomate triturado, grams: 100, food: tomate-triturado }
+  - { name: Mozzarella semidesnatada, grams: 90, food: mozzarella }
+  - { name: Pechuga de pollo, grams: 140, food: pechuga-de-pollo }
+  - { name: Espinacas frescas, grams: 40, food: espinacas }
+  - { name: Aceite de oliva, grams: 5, food: aceite-de-oliva }
+  - { name: Polvo de hornear, toTaste: true, note: "1 cucharadita" }
+  - { name: Orégano seco, toTaste: true }
+  - { name: Sal, toTaste: true }
+steps:
+  - Precalienta el horno a 220 °C con calor arriba y abajo y forra una bandeja con papel de hornear.
+  - Corta la pechuga de pollo en tiras finas, salpimienta y saltéala 3 minutos en una sartén con el aceite de oliva hasta que quede dorada por fuera.
+  - Mezcla en un bol la harina, el polvo de hornear, una pizca de sal y el yogur desnatado hasta formar una masa homogénea que no se pegue a las manos.
+  - Estira la masa sobre el papel de hornear formando una base fina y redonda.
+  - Extiende el tomate triturado por encima, reparte la mozzarella, el pollo salteado y las espinacas, y espolvorea orégano seco al gusto.
+  - Hornea 12-15 minutos hasta que los bordes estén dorados y la mozzarella burbujee.

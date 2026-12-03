@@ -395,3 +395,37 @@
   protein: 12.6
   carbs: 70.6
   fat: 3.1
+
+# --- Pizza rápida con base de yogur, Pasta cremosa y Tarta de queso ligera ---
+
+- id: harina-de-trigo
+  name: Harina de trigo común
+  source: { database: USDA, reference: "169761" }  # Wheat flour, white, all-purpose, unenriched
+  kcal: 364
+  protein: 10.33
+  carbs: 76.31
+  fat: 0.98
+
+- id: mozzarella
+  name: Queso mozzarella semidesnatado
+  source: { database: USDA, reference: "170847" }  # Cheese, mozzarella, part skim milk
+  kcal: 254
+  protein: 24.26
+  carbs: 2.77
+  fat: 15.92
+
+- id: pasta-integral
+  name: Pasta integral, seca
+  source: { database: USDA, reference: "169738" }  # Pasta, whole-wheat, dry
+  kcal: 352
+  protein: 13.87
+  carbs: 73.37
+  fat: 2.93
+
+- id: queso-crema-light
+  name: Queso crema ligero
+  source: { database: USDA, reference: "169079" }  # Cheese, cream, low fat
+  kcal: 208
+  protein: 7.85
+  carbs: 6.73
+  fat: 16.67

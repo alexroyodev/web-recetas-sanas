@@ -1,0 +1,26 @@
+name: Smash burger saludable de ternera
+photo: smash-burger-saludable.jpg
+description: Hamburguesa fina y crujiente de ternera magra con havarti fundido, verduras frescas y salsa ligera de yogur y mostaza en pan integral.
+inspiredBy: hamburguesería americana
+totalMinutes: 20
+difficulty: fácil
+servings: 2
+tags: [hamburguesas, comida-rapida]
+ingredients:
+  - { name: Carne picada de vacuno 5 % grasa, grams: 280, food: carne-picada-vacuno-5-grasa }
+  - { name: Pan de hamburguesa integral, grams: 120, note: "2 panes", food: pan-de-hamburguesa-integral }
+  - { name: Queso havarti, grams: 40, note: "2 lonchas", food: queso-havarti }
+  - { name: Tomate, grams: 80, food: tomate }
+  - { name: Lechuga, grams: 40, food: lechuga }
+  - { name: Cebolla morada, grams: 40, food: cebolla-morada }
+  - { name: Yogur desnatado natural, grams: 40, food: yogur-desnatado-natural }
+  - { name: Mostaza, grams: 10, food: mostaza }
+  - { name: Aceite de oliva, grams: 5, food: aceite-de-oliva }
+  - { name: Sal y pimienta negra, toTaste: true }
+steps:
+  - Mezcla el yogur desnatado con la mostaza y una pizca de sal y pimienta para preparar la salsa. Reserva.
+  - Corta el tomate y la cebolla morada en rodajas finas y lava las hojas de lechuga.
+  - Divide la carne picada en dos bolas iguales sin prensarla demasiado.
+  - Calienta una sartén o plancha a fuego alto con el aceite de oliva. Coloca las bolas de carne, aplástalas bien con una espátula hasta dejarlas muy finas y salpimienta.
+  - Cocina 2 minutos hasta que los bordes se doren, dale la vuelta, coloca una loncha de queso havarti sobre cada carne y deja 1 minuto más para que se funda.
+  - Tuesta ligeramente los panes integrales en la misma sartén, úntalos con la salsa de yogur y mostaza y monta las hamburguesas con la lechuga, el tomate, la cebolla morada y la carne con queso.

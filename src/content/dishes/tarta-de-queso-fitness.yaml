@@ -1,0 +1,22 @@
+name: Tarta de queso ligera al horno
+photo: tarta-de-queso-fitness.jpg
+description: Tarta de queso cremosa estilo vasco preparada con queso crema ligero, yogur desnatado y un toque de miel, dorada por fuera y jugosa por dentro.
+inspiredBy: tarta de queso vasca
+totalMinutes: 45
+difficulty: fácil
+servings: 6
+tags: [postres, desayunos]
+ingredients:
+  - { name: Queso crema ligero, grams: 400, food: queso-crema-light }
+  - { name: Yogur desnatado natural, grams: 200, food: yogur-desnatado-natural }
+  - { name: Huevo, grams: 180, note: "3 huevos", food: huevo }
+  - { name: Miel, grams: 45, food: miel }
+  - { name: Almidón de maíz, grams: 20, food: almidon-de-maiz }
+  - { name: Esencia de vainilla, toTaste: true, note: "1 cucharadita" }
+  - { name: Sal, toTaste: true, note: "1 pizca" }
+steps:
+  - Precalienta el horno a 200 °C con calor arriba y abajo y forra un molde redondo de unos 18 cm con papel de hornear humedecido y arrugado.
+  - Bate el queso crema ligero con el yogur desnatado y la miel hasta obtener una crema lisa sin grumos.
+  - Añade los huevos de uno en uno mezclando suavemente, y después incorpora el almidón de maíz, la esencia de vainilla y la pizca de sal.
+  - Vierte la mezcla en el molde y hornea 30-35 minutos hasta que la superficie esté bien dorada y el centro tiemble ligeramente al mover el molde.
+  - Deja templar a temperatura ambiente y refrigera al menos 4 horas antes de desmoldar y cortar en 6 porciones.
