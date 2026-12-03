@@ -51,6 +51,10 @@ En la ficha de cada plato publicado hay un formulario para proponer un vídeo de
 - Únicamente si marcas la casilla opcional, enviarte novedades o comunicaciones futuras de Peca Sano.
 - **Tu correo electrónico, tu nota breve y tu casilla de consentimiento nunca se publican en la web** ni se muestran a otros visitantes. Si la propuesta se aprueba, en la ficha del plato solo se publican el enlace del vídeo, el nombre del creador y, si lo indicaste, el enlace a su perfil.
 
+**Propuestas de recetas nuevas (`/proponer-receta`):**
+
+El mismo almacenamiento exclusivo en servidor en Supabase, el control anti-spam mediante huella criptográfica (*hash*) temporal de la IP, la casilla opcional de comunicaciones futuras (siempre desmarcada por defecto) y los mismos plazos de conservación (**90 días** tras la moderación si no marcas la casilla de comunicaciones, o hasta que retires tu consentimiento o solicites el borrado) se aplican cuando propones una receta nueva desde `/proponer-receta`. En ese formulario se recogen los datos del plato (nombre, descripción breve opcional, temáticas, raciones, tiempo, dificultad, ingredientes y pasos), el nombre del autor/creador, un enlace opcional al vídeo o a su perfil, tu correo electrónico de contacto y tu elección opcional sobre comunicaciones futuras. Tu correo electrónico y tu casilla de consentimiento nunca se publican en la web.
+
 **Proveedor de almacenamiento:**
 
 Los envíos se guardan en Supabase, que solo se consulta y escribe desde el servidor de esta web. Política de privacidad: [Política de privacidad de Supabase](https://supabase.com/privacy) (solo disponible en inglés).

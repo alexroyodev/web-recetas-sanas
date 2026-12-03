@@ -17,12 +17,20 @@ import {
   SUPABASE_URL,
   VERCEL_DEPLOY_HOOK_URL,
 } from 'astro:env/server';
+import type { Difficulty } from '../lib/dish-schema';
+import type { RecipeSubmissionRecord } from '../lib/recipe-submissions';
 import type { StoredDishVideo, SubmissionRecord, SubmissionStatus } from '../lib/submissions';
+import { isDishTag, type DishTag } from '../lib/tags';
 import type { Platform } from '../lib/video-url';
 
 export type CreateSubmissionInput = Omit<
   SubmissionRecord,
   'id' | 'status' | 'moderatedAt' | 'replacedVideoKey'
+>;
+
+export type CreateRecipeSubmissionInput = Omit<
+  RecipeSubmissionRecord,
+  'id' | 'status' | 'moderatedAt'
 >;
 
 export type CreateSubmissionResult =
@@ -55,6 +63,14 @@ export interface SubmissionsStore {
   ): Promise<boolean>;
   listRecentRateLimitTimestamps(ipHash: string, sinceIso: string): Promise<string[]>;
   recordRateLimitHit(ipHash: string, createdAt: string): Promise<void>;
+  listPendingRecipeSubmissions(): Promise<RecipeSubmissionRecord[]>;
+  getRecipeSubmissionById(id: string): Promise<RecipeSubmissionRecord | undefined>;
+  createRecipeSubmission(input: CreateRecipeSubmissionInput): Promise<RecipeSubmissionRecord>;
+  markRecipeSubmissionStatus(
+    id: string,
+    status: 'aprobado' | 'rechazado',
+    opts: { moderatedAt: string },
+  ): Promise<boolean>;
 }
 
 type VideoSubmissionRow = {
@@ -82,6 +98,27 @@ type DishVideoOverrideRow = {
 
 type RateLimitRow = {
   created_at: string;
+};
+
+type RecipeSubmissionRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  tags: string[] | null;
+  servings: number;
+  total_minutes: number;
+  difficulty: Difficulty;
+  ingredients_text: string;
+  steps_text: string;
+  video_url: string | null;
+  creator: string;
+  profile: string | null;
+  email: string;
+  marketing_consent: boolean;
+  marketing_consent_at: string | null;
+  status: SubmissionStatus;
+  created_at: string;
+  moderated_at: string | null;
 };
 
 function sanitizeStoredVideo(video: StoredDishVideo): StoredDishVideo {
@@ -125,6 +162,31 @@ function rowToSubmissionRecord(row: VideoSubmissionRow): SubmissionRecord {
   if (row.marketing_consent_at !== null) record.marketingConsentAt = row.marketing_consent_at;
   if (row.moderated_at !== null) record.moderatedAt = row.moderated_at;
   if (row.replaced_video_key !== null) record.replacedVideoKey = row.replaced_video_key;
+  return record;
+}
+
+function rowToRecipeSubmissionRecord(row: RecipeSubmissionRow): RecipeSubmissionRecord {
+  const tags: DishTag[] = Array.isArray(row.tags) ? row.tags.filter(isDishTag) : [];
+  const record: RecipeSubmissionRecord = {
+    id: row.id,
+    name: row.name,
+    tags,
+    servings: row.servings,
+    totalMinutes: row.total_minutes,
+    difficulty: row.difficulty,
+    ingredientsText: row.ingredients_text,
+    stepsText: row.steps_text,
+    creator: row.creator,
+    email: row.email,
+    marketingConsent: row.marketing_consent,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+  if (row.description !== null) record.description = row.description;
+  if (row.video_url !== null) record.videoUrl = row.video_url;
+  if (row.profile !== null) record.profile = row.profile;
+  if (row.marketing_consent_at !== null) record.marketingConsentAt = row.marketing_consent_at;
+  if (row.moderated_at !== null) record.moderatedAt = row.moderated_at;
   return record;
 }
 
@@ -295,16 +357,92 @@ export class SupabaseSubmissionsStore implements SubmissionsStore {
       throw new Error(`Error al registrar límite de envíos en Supabase (${error.code ?? 'desconocido'}).`);
     }
   }
+
+  async listPendingRecipeSubmissions(): Promise<RecipeSubmissionRecord[]> {
+    const { data, error } = await this.client
+      .from('recipe_submissions')
+      .select('*')
+      .eq('status', 'pendiente')
+      .order('created_at', { ascending: true });
+    if (error) {
+      throw new Error(`Error al listar recetas pendientes en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return ((data ?? []) as RecipeSubmissionRow[]).map(rowToRecipeSubmissionRecord);
+  }
+
+  async getRecipeSubmissionById(id: string): Promise<RecipeSubmissionRecord | undefined> {
+    const { data, error } = await this.client
+      .from('recipe_submissions')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) {
+      throw new Error(`Error al leer receta propuesta en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return data ? rowToRecipeSubmissionRecord(data as RecipeSubmissionRow) : undefined;
+  }
+
+  async createRecipeSubmission(input: CreateRecipeSubmissionInput): Promise<RecipeSubmissionRecord> {
+    const insertRow = {
+      name: input.name,
+      description: input.description ?? null,
+      tags: [...input.tags],
+      servings: input.servings,
+      total_minutes: input.totalMinutes,
+      difficulty: input.difficulty,
+      ingredients_text: input.ingredientsText,
+      steps_text: input.stepsText,
+      video_url: input.videoUrl ?? null,
+      creator: input.creator,
+      profile: input.profile ?? null,
+      email: input.email,
+      marketing_consent: input.marketingConsent,
+      marketing_consent_at: input.marketingConsentAt ?? null,
+      status: 'pendiente' as const,
+      created_at: input.createdAt,
+    };
+    const { data, error } = await this.client
+      .from('recipe_submissions')
+      .insert(insertRow)
+      .select('*')
+      .single();
+    if (error) {
+      throw new Error(`Error al guardar receta propuesta en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return rowToRecipeSubmissionRecord(data as RecipeSubmissionRow);
+  }
+
+  async markRecipeSubmissionStatus(
+    id: string,
+    status: 'aprobado' | 'rechazado',
+    opts: { moderatedAt: string },
+  ): Promise<boolean> {
+    const { data, error } = await this.client
+      .from('recipe_submissions')
+      .update({
+        status,
+        moderated_at: opts.moderatedAt,
+      })
+      .eq('id', id)
+      .eq('status', 'pendiente')
+      .select('id');
+    if (error) {
+      throw new Error(`Error al actualizar estado de la receta propuesta en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return Array.isArray(data) && data.length > 0;
+  }
 }
 
 type LocalStoreData = {
   submissions: SubmissionRecord[];
+  recipeSubmissions: RecipeSubmissionRecord[];
   overrides: Record<string, StoredDishVideo[]>;
   rateLimits: { ipHash: string; createdAt: string }[];
 };
 
 const EMPTY_LOCAL_DATA: LocalStoreData = {
   submissions: [],
+  recipeSubmissions: [],
   overrides: {},
   rateLimits: [],
 };
@@ -331,6 +469,7 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
       const parsed = JSON.parse(raw) as Partial<LocalStoreData>;
       return {
         submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+        recipeSubmissions: Array.isArray(parsed.recipeSubmissions) ? parsed.recipeSubmissions : [],
         overrides:
           typeof parsed.overrides === 'object' && parsed.overrides !== null && !Array.isArray(parsed.overrides)
             ? parsed.overrides
@@ -341,6 +480,7 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
       if (isEnoent(err)) {
         return {
           submissions: [...EMPTY_LOCAL_DATA.submissions],
+          recipeSubmissions: [...EMPTY_LOCAL_DATA.recipeSubmissions],
           overrides: { ...EMPTY_LOCAL_DATA.overrides },
           rateLimits: [...EMPTY_LOCAL_DATA.rateLimits],
         };
@@ -480,6 +620,66 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
       const data = await this.readData();
       data.rateLimits.push({ ipHash, createdAt });
       await this.writeData(data);
+    });
+  }
+
+  async listPendingRecipeSubmissions(): Promise<RecipeSubmissionRecord[]> {
+    const data = await this.readData();
+    return data.recipeSubmissions
+      .filter((record) => record.status === 'pendiente')
+      .map((record) => ({ ...record, tags: [...record.tags] }))
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async getRecipeSubmissionById(id: string): Promise<RecipeSubmissionRecord | undefined> {
+    const data = await this.readData();
+    const found = data.recipeSubmissions.find((record) => record.id === id);
+    return found ? { ...found, tags: [...found.tags] } : undefined;
+  }
+
+  async createRecipeSubmission(input: CreateRecipeSubmissionInput): Promise<RecipeSubmissionRecord> {
+    return this.withWriteLock(async () => {
+      const data = await this.readData();
+      const record: RecipeSubmissionRecord = {
+        id: randomUUID(),
+        name: input.name,
+        tags: [...input.tags],
+        servings: input.servings,
+        totalMinutes: input.totalMinutes,
+        difficulty: input.difficulty,
+        ingredientsText: input.ingredientsText,
+        stepsText: input.stepsText,
+        creator: input.creator,
+        email: input.email,
+        marketingConsent: input.marketingConsent,
+        status: 'pendiente',
+        createdAt: input.createdAt,
+      };
+      if (input.description !== undefined) record.description = input.description;
+      if (input.videoUrl !== undefined) record.videoUrl = input.videoUrl;
+      if (input.profile !== undefined) record.profile = input.profile;
+      if (input.marketingConsentAt !== undefined) record.marketingConsentAt = input.marketingConsentAt;
+
+      data.recipeSubmissions.push(record);
+      await this.writeData(data);
+      return { ...record, tags: [...record.tags] };
+    });
+  }
+
+  async markRecipeSubmissionStatus(
+    id: string,
+    status: 'aprobado' | 'rechazado',
+    opts: { moderatedAt: string },
+  ): Promise<boolean> {
+    return this.withWriteLock(async () => {
+      const data = await this.readData();
+      const record = data.recipeSubmissions.find((entry) => entry.id === id);
+      if (!record || record.status !== 'pendiente') return false;
+
+      record.status = status;
+      record.moderatedAt = opts.moderatedAt;
+      await this.writeData(data);
+      return true;
     });
   }
 }

@@ -1,0 +1,1299 @@
+---
+/**
+ * On-demand page & endpoint for visitor/creator new-recipe submissions
+ * (spec 010: RF-1, RF-2, RF-3, RF-5, RNF-1).
+ *
+ * Accepts POST as `application/x-www-form-urlencoded` / `multipart/form-data` (no-JS and
+ * progressive JS FormData) or `application/json`. Responds with JSON when `Accept` includes
+ * `application/json`, or a full HTML page otherwise so the form works completely without JS.
+ * Private fields (`email`, `marketingConsent`) are never echoed in JSON responses, error
+ * messages, or confirmation pages (RF-5).
+ */
+import { getSubmissionsStore, hashClientIp } from '../data/submissions-store';
+import Layout from '../layouts/Layout.astro';
+import { DIFFICULTIES, MAX_SERVINGS, MIN_SERVINGS } from '../lib/dish-schema';
+import {
+	MAX_RECIPE_DESCRIPTION,
+	MAX_RECIPE_INGREDIENTS,
+	MAX_RECIPE_MINUTES,
+	MAX_RECIPE_NAME,
+	MAX_RECIPE_STEPS,
+	validateRecipeSubmissionInput,
+	type RecipeSubmissionError,
+	type RecipeSubmissionField,
+} from '../lib/recipe-submissions';
+import {
+	DEFAULT_RATE_LIMIT,
+	MAX_CREATOR_LENGTH,
+	evaluateRateLimit,
+	isHoneypotTriggered,
+} from '../lib/submissions';
+import { DISH_TAGS, DISH_TAG_LABELS } from '../lib/tags';
+
+export const prerender = false;
+
+const SECURITY_HEADERS: Record<string, string> = {
+	'Cache-Control': 'no-store',
+	'X-Robots-Tag': 'noindex, nofollow',
+};
+
+for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+	Astro.response.headers.set(key, value);
+}
+
+const SUCCESS_MESSAGE =
+	'¡Gracias! Hemos recibido tu propuesta de receta. Queda pendiente de revisión manual antes de decidir si se incorpora al catálogo.';
+const UNAVAILABLE_MESSAGE =
+	'El servicio de propuestas de recetas no está disponible temporalmente. Inténtalo de nuevo más tarde.';
+
+const DIFFICULTY_LABELS: Record<(typeof DIFFICULTIES)[number], string> = {
+	fácil: 'Fácil',
+	media: 'Media',
+	difícil: 'Difícil',
+};
+
+type RecipeFormValues = {
+	name?: string;
+	description?: string;
+	tags?: string[];
+	servings?: string;
+	totalMinutes?: string;
+	difficulty?: string;
+	ingredientsText?: string;
+	stepsText?: string;
+	videoUrl?: string;
+	creator?: string;
+	profile?: string;
+	email?: string;
+	marketingConsent?: boolean;
+};
+
+type ParsedRawRecipeSubmission = {
+	payload: Record<string, unknown>;
+	website: unknown;
+	preserved: RecipeFormValues;
+};
+
+function jsonResponse(body: Record<string, unknown>, status: number, extraHeaders?: Record<string, string>): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			...SECURITY_HEADERS,
+			'Content-Type': 'application/json; charset=utf-8',
+			...extraHeaders,
+		},
+	});
+}
+
+function getClientIp(request: Request): string {
+	const forwarded = request.headers.get('x-forwarded-for');
+	if (forwarded) {
+		const first = forwarded.split(',')[0]?.trim();
+		if (first) return first;
+	}
+	const realIp = request.headers.get('x-real-ip')?.trim();
+	if (realIp) return realIp;
+	try {
+		return Astro.clientAddress?.trim() || 'unknown';
+	} catch {
+		return 'unknown';
+	}
+}
+
+function asString(value: unknown): string {
+	return typeof value === 'string' ? value : '';
+}
+
+function asNumericString(value: unknown): string {
+	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+	return typeof value === 'string' ? value : '';
+}
+
+function parseFormBoolean(value: FormDataEntryValue | null): boolean {
+	if (typeof value !== 'string') return false;
+	const normalized = value.trim().toLowerCase();
+	return normalized === '1' || normalized === 'true' || normalized === 'on' || normalized === 'yes';
+}
+
+async function parseRequestBody(request: Request): Promise<ParsedRawRecipeSubmission | null> {
+	const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
+	if (contentType.includes('application/json')) {
+		let body: unknown;
+		try {
+			body = await request.json();
+		} catch {
+			return null;
+		}
+		if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+			return null;
+		}
+		const obj = body as Record<string, unknown>;
+		const preservedTags = Array.isArray(obj.tags)
+			? obj.tags.filter((item): item is string => typeof item === 'string')
+			: [];
+		return {
+			payload: {
+				name: obj.name,
+				description: obj.description,
+				tags: obj.tags,
+				servings: obj.servings,
+				totalMinutes: obj.totalMinutes,
+				difficulty: obj.difficulty,
+				ingredientsText: obj.ingredientsText,
+				stepsText: obj.stepsText,
+				videoUrl: obj.videoUrl,
+				creator: obj.creator,
+				profile: obj.profile,
+				email: obj.email,
+				marketingConsent: obj.marketingConsent ?? false,
+			},
+			website: obj.website,
+			preserved: {
+				name: asString(obj.name),
+				description: asString(obj.description),
+				tags: preservedTags,
+				servings: asNumericString(obj.servings),
+				totalMinutes: asNumericString(obj.totalMinutes),
+				difficulty: asString(obj.difficulty),
+				ingredientsText: asString(obj.ingredientsText),
+				stepsText: asString(obj.stepsText),
+				videoUrl: asString(obj.videoUrl),
+				creator: asString(obj.creator),
+				profile: asString(obj.profile),
+				email: asString(obj.email),
+				marketingConsent: obj.marketingConsent === true,
+			},
+		};
+	}
+
+	let formData: FormData;
+	try {
+		formData = await request.formData();
+	} catch {
+		return null;
+	}
+
+	const name = asString(formData.get('name'));
+	const description = asString(formData.get('description'));
+	const tags = formData.getAll('tags').filter((entry): entry is string => typeof entry === 'string');
+	const servings = asString(formData.get('servings'));
+	const totalMinutes = asString(formData.get('totalMinutes'));
+	const difficulty = asString(formData.get('difficulty'));
+	const ingredientsText = asString(formData.get('ingredientsText'));
+	const stepsText = asString(formData.get('stepsText'));
+	const videoUrl = asString(formData.get('videoUrl'));
+	const creator = asString(formData.get('creator'));
+	const profile = asString(formData.get('profile'));
+	const email = asString(formData.get('email'));
+	const marketingConsent = parseFormBoolean(formData.get('marketingConsent'));
+	const website = formData.get('website');
+
+	return {
+		payload: {
+			name,
+			description,
+			tags,
+			servings,
+			totalMinutes,
+			difficulty,
+			ingredientsText,
+			stepsText,
+			videoUrl,
+			creator,
+			profile,
+			email,
+			marketingConsent,
+		},
+		website,
+		preserved: {
+			name,
+			description,
+			tags,
+			servings,
+			totalMinutes,
+			difficulty,
+			ingredientsText,
+			stepsText,
+			videoUrl,
+			creator,
+			profile,
+			email,
+			marketingConsent,
+		},
+	};
+}
+
+if (Astro.request.method !== 'GET' && Astro.request.method !== 'POST') {
+	return new Response('Método no permitido.', {
+		status: 405,
+		headers: {
+			...SECURITY_HEADERS,
+			Allow: 'GET, POST',
+			'Content-Type': 'text/plain; charset=utf-8',
+		},
+	});
+}
+
+let viewMode: 'form' | 'success' = 'form';
+let formValues: RecipeFormValues = {};
+let formErrors: RecipeSubmissionError[] = [];
+let generalError: string | undefined;
+let confirmationMessage = SUCCESS_MESSAGE;
+
+if (Astro.request.method === 'POST') {
+	const wantsJson = Astro.request.headers.get('accept')?.includes('application/json') ?? false;
+	const parsed = await parseRequestBody(Astro.request);
+
+	if (!parsed) {
+		const message = 'No se han podido leer los datos del envío.';
+		if (wantsJson) {
+			return jsonResponse({ ok: false, message }, 400);
+		}
+		Astro.response.status = 400;
+		generalError = message;
+	} else {
+		formValues = parsed.preserved;
+
+		// Anti-bot honeypot: silently return generic success without saving anything (RF-3).
+		if (isHoneypotTriggered(parsed.website)) {
+			if (wantsJson) {
+				return jsonResponse({ ok: true, message: SUCCESS_MESSAGE }, 201);
+			}
+			Astro.response.status = 201;
+			viewMode = 'success';
+			confirmationMessage = SUCCESS_MESSAGE;
+		} else {
+			const store = getSubmissionsStore();
+			if (store === null) {
+				if (wantsJson) {
+					return jsonResponse({ ok: false, message: UNAVAILABLE_MESSAGE }, 503);
+				}
+				Astro.response.status = 503;
+				generalError = UNAVAILABLE_MESSAGE;
+			} else {
+				let ipHash: string | null = null;
+				try {
+					ipHash = hashClientIp(getClientIp(Astro.request));
+				} catch {
+					ipHash = null;
+				}
+
+				if (ipHash === null) {
+					if (wantsJson) {
+						return jsonResponse({ ok: false, message: UNAVAILABLE_MESSAGE }, 503);
+					}
+					Astro.response.status = 503;
+					generalError = UNAVAILABLE_MESSAGE;
+				} else {
+					const now = new Date();
+					const nowIso = now.toISOString();
+					const sinceIso = new Date(now.getTime() - DEFAULT_RATE_LIMIT.windowMs).toISOString();
+					const recentTimestamps = await store.listRecentRateLimitTimestamps(ipHash, sinceIso);
+					const rateLimit = evaluateRateLimit(recentTimestamps, now, DEFAULT_RATE_LIMIT);
+
+					if (!rateLimit.allowed) {
+						const retryAfterSeconds = String(Math.max(1, Math.ceil(rateLimit.retryAfterMs / 1000)));
+						if (wantsJson) {
+							return jsonResponse(
+								{ ok: false, message: rateLimit.message },
+								429,
+								{ 'Retry-After': retryAfterSeconds },
+							);
+						}
+						Astro.response.status = 429;
+						Astro.response.headers.set('Retry-After', retryAfterSeconds);
+						generalError = rateLimit.message;
+					} else {
+						const validation = validateRecipeSubmissionInput(parsed.payload);
+						if (!validation.ok) {
+							if (wantsJson) {
+								return jsonResponse({ ok: false, errors: validation.errors }, 400);
+							}
+							Astro.response.status = 400;
+							formErrors = validation.errors;
+						} else {
+							const validated = validation.value;
+							await store.recordRateLimitHit(ipHash, nowIso);
+							await store.createRecipeSubmission({
+								name: validated.name,
+								description: validated.description,
+								tags: validated.tags,
+								servings: validated.servings,
+								totalMinutes: validated.totalMinutes,
+								difficulty: validated.difficulty,
+								ingredientsText: validated.ingredientsText,
+								stepsText: validated.stepsText,
+								videoUrl: validated.videoUrl,
+								creator: validated.creator,
+								profile: validated.profile,
+								email: validated.email,
+								marketingConsent: validated.marketingConsent,
+								marketingConsentAt: validated.marketingConsent ? nowIso : undefined,
+								createdAt: nowIso,
+							});
+
+							if (wantsJson) {
+								return jsonResponse({ ok: true, message: SUCCESS_MESSAGE }, 201);
+							}
+							Astro.response.status = 201;
+							viewMode = 'success';
+							confirmationMessage = SUCCESS_MESSAGE;
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+const errorsByField = new Map<RecipeSubmissionField, string[]>();
+for (const err of formErrors) {
+	const existing = errorsByField.get(err.field);
+	if (existing) {
+		existing.push(err.message);
+	} else {
+		errorsByField.set(err.field, [err.message]);
+	}
+}
+
+const fieldError = (field: RecipeSubmissionField): string | undefined => errorsByField.get(field)?.join(' ');
+
+const nameError = fieldError('name');
+const descriptionError = fieldError('description');
+const tagsError = fieldError('tags');
+const servingsError = fieldError('servings');
+const totalMinutesError = fieldError('totalMinutes');
+const difficultyError = fieldError('difficulty');
+const ingredientsError = fieldError('ingredientsText');
+const stepsError = fieldError('stepsText');
+const videoUrlError = fieldError('videoUrl');
+const creatorError = fieldError('creator');
+const profileError = fieldError('profile');
+const emailError = fieldError('email');
+const marketingError = fieldError('marketingConsent');
+
+const summaryItems: string[] = [];
+if (generalError) summaryItems.push(generalError);
+for (const err of formErrors) {
+	if (!summaryItems.includes(err.message)) {
+		summaryItems.push(err.message);
+	}
+}
+const hasErrors = summaryItems.length > 0;
+const selectedTags = new Set(formValues.tags ?? []);
+const pageTitle = viewMode === 'success' ? 'Propuesta recibida' : 'Proponer una receta';
+---
+
+<Layout title={pageTitle} noindex={true}>
+	<div class="submission-page">
+		<p class="back">
+			<a href="/">← Volver al catálogo</a>
+		</p>
+
+		{
+			viewMode === 'success' ? (
+				<section class="status-card status-card--success" role="status" aria-live="polite">
+					<h1>Propuesta recibida</h1>
+					<p>{confirmationMessage}</p>
+					<p class="status-actions">
+						<a class="action-link" href="/">
+							Ir al catálogo de platos
+						</a>
+						<a class="action-link action-link--secondary" href="/proponer-receta">
+							Proponer otra receta
+						</a>
+					</p>
+				</section>
+			) : (
+				<section class="submission-panel" aria-labelledby="proponer-receta-heading">
+					<h1 id="proponer-receta-heading">Proponer una receta</h1>
+					<p class="intro">
+						¿Tienes una versión saludable de un plato de restaurante? Envíanos la receta y la revisaremos para
+						comprobar ingredientes, gramos y valores nutricionales antes de incorporarla al catálogo.
+					</p>
+
+					<form class="submission-form" method="post" action="/proponer-receta" novalidate data-recipe-submission-form>
+						<div class="honeypot" aria-hidden="true">
+							<label>
+								Web
+								<input type="text" name="website" tabindex="-1" autocomplete="off" />
+							</label>
+						</div>
+
+						<div
+							class="feedback feedback--error"
+							role="alert"
+							tabindex="-1"
+							data-error-summary
+							hidden={!hasErrors}
+						>
+							<p class="feedback-title">Revisa los siguientes datos antes de enviar:</p>
+							<ul data-error-list>
+								{summaryItems.map((message) => <li>{message}</li>)}
+							</ul>
+						</div>
+
+						<div
+							class="feedback feedback--success"
+							role="status"
+							aria-live="polite"
+							tabindex="-1"
+							data-success-box
+							hidden
+						>
+							<p data-success-message />
+						</div>
+
+						<div class="fields">
+							<div class="field">
+								<label for="recipe-name">
+									Nombre del plato <span class="required" aria-hidden="true">*</span>
+								</label>
+								<input
+									id="recipe-name"
+									name="name"
+									type="text"
+									required
+									maxlength={MAX_RECIPE_NAME}
+									autocomplete="off"
+									placeholder="Ej. Smash burger de pavo y queso cheddar"
+									value={formValues.name ?? ''}
+									aria-invalid={nameError ? 'true' : undefined}
+									aria-describedby={nameError ? 'recipe-name-error' : undefined}
+								/>
+								<p id="recipe-name-error" class="field-error" data-error-for="name" hidden={!nameError}>
+									{nameError ?? ''}
+								</p>
+							</div>
+
+							<div class="field">
+								<label for="recipe-description">Descripción breve (opcional)</label>
+								<input
+									id="recipe-description"
+									name="description"
+									type="text"
+									maxlength={MAX_RECIPE_DESCRIPTION}
+									autocomplete="off"
+									placeholder="Una frase corta resumiendo el plato (máx. 160 caracteres)"
+									value={formValues.description ?? ''}
+									aria-invalid={descriptionError ? 'true' : undefined}
+									aria-describedby={descriptionError ? 'recipe-description-error' : undefined}
+								/>
+								<p
+									id="recipe-description-error"
+									class="field-error"
+									data-error-for="description"
+									hidden={!descriptionError}
+								>
+									{descriptionError ?? ''}
+								</p>
+							</div>
+
+							<fieldset
+								id="recipe-tags"
+								class="field tag-fieldset"
+								aria-invalid={tagsError ? 'true' : undefined}
+								aria-describedby={tagsError ? 'recipe-tags-error' : undefined}
+							>
+								<legend>Temáticas (opcional)</legend>
+								<div class="tag-grid">
+									{DISH_TAGS.map((tag) => (
+										<label class="tag-option">
+											<input
+												type="checkbox"
+												name="tags"
+												value={tag}
+												checked={selectedTags.has(tag) ? true : undefined}
+											/>
+											<span>{DISH_TAG_LABELS[tag]}</span>
+										</label>
+									))}
+								</div>
+								<p id="recipe-tags-error" class="field-error" data-error-for="tags" hidden={!tagsError}>
+									{tagsError ?? ''}
+								</p>
+							</fieldset>
+
+							<div class="field-row-3">
+								<div class="field">
+									<label for="recipe-servings">
+										Raciones <span class="required" aria-hidden="true">*</span>
+									</label>
+									<input
+										id="recipe-servings"
+										name="servings"
+										type="number"
+										required
+										min={MIN_SERVINGS}
+										max={MAX_SERVINGS}
+										step="1"
+										inputmode="numeric"
+										placeholder="Ej. 2"
+										value={formValues.servings ?? ''}
+										aria-invalid={servingsError ? 'true' : undefined}
+										aria-describedby={servingsError ? 'recipe-servings-error' : undefined}
+									/>
+									<p id="recipe-servings-error" class="field-error" data-error-for="servings" hidden={!servingsError}>
+										{servingsError ?? ''}
+									</p>
+								</div>
+
+								<div class="field">
+									<label for="recipe-minutes">
+										Tiempo (min) <span class="required" aria-hidden="true">*</span>
+									</label>
+									<input
+										id="recipe-minutes"
+										name="totalMinutes"
+										type="number"
+										required
+										min="1"
+										max={MAX_RECIPE_MINUTES}
+										step="1"
+										inputmode="numeric"
+										placeholder="Ej. 25"
+										value={formValues.totalMinutes ?? ''}
+										aria-invalid={totalMinutesError ? 'true' : undefined}
+										aria-describedby={totalMinutesError ? 'recipe-minutes-error' : undefined}
+									/>
+									<p
+										id="recipe-minutes-error"
+										class="field-error"
+										data-error-for="totalMinutes"
+										hidden={!totalMinutesError}
+									>
+										{totalMinutesError ?? ''}
+									</p>
+								</div>
+
+								<div class="field">
+									<label for="recipe-difficulty">
+										Dificultad <span class="required" aria-hidden="true">*</span>
+									</label>
+									<select
+										id="recipe-difficulty"
+										name="difficulty"
+										required
+										aria-invalid={difficultyError ? 'true' : undefined}
+										aria-describedby={difficultyError ? 'recipe-difficulty-error' : undefined}
+									>
+										<option value="" selected={!formValues.difficulty}>
+											Selecciona…
+										</option>
+										{DIFFICULTIES.map((diff) => (
+											<option value={diff} selected={formValues.difficulty === diff}>
+												{DIFFICULTY_LABELS[diff]}
+											</option>
+										))}
+									</select>
+									<p
+										id="recipe-difficulty-error"
+										class="field-error"
+										data-error-for="difficulty"
+										hidden={!difficultyError}
+									>
+										{difficultyError ?? ''}
+									</p>
+								</div>
+							</div>
+
+							<div class="field">
+								<label for="recipe-ingredients">
+									Ingredientes y cantidades (en gramos si puedes) <span class="required" aria-hidden="true">*</span>
+								</label>
+								<textarea
+									id="recipe-ingredients"
+									name="ingredientsText"
+									required
+									rows="5"
+									maxlength={MAX_RECIPE_INGREDIENTS}
+									placeholder={'Un ingrediente por línea. Ej.:\n200 g de pechuga de pollo\n80 g de yogur griego natural\nSal y pimentón al gusto'}
+									aria-invalid={ingredientsError ? 'true' : undefined}
+									aria-describedby={ingredientsError ? 'recipe-ingredients-error' : undefined}
+								>{formValues.ingredientsText ?? ''}</textarea>
+								<p
+									id="recipe-ingredients-error"
+									class="field-error"
+									data-error-for="ingredientsText"
+									hidden={!ingredientsError}
+								>
+									{ingredientsError ?? ''}
+								</p>
+							</div>
+
+							<div class="field">
+								<label for="recipe-steps">
+									Pasos de preparación <span class="required" aria-hidden="true">*</span>
+								</label>
+								<textarea
+									id="recipe-steps"
+									name="stepsText"
+									required
+									rows="5"
+									maxlength={MAX_RECIPE_STEPS}
+									placeholder={'Un paso por línea. Ej.:\n1. Corta el pollo en tiras y salpimienta.\n2. Cocina a la plancha 4 minutos por lado.'}
+									aria-invalid={stepsError ? 'true' : undefined}
+									aria-describedby={stepsError ? 'recipe-steps-error' : undefined}
+								>{formValues.stepsText ?? ''}</textarea>
+								<p id="recipe-steps-error" class="field-error" data-error-for="stepsText" hidden={!stepsError}>
+									{stepsError ?? ''}
+								</p>
+							</div>
+
+							<div class="field">
+								<label for="recipe-video-url">Enlace al vídeo (YouTube, TikTok o Instagram, opcional)</label>
+								<input
+									id="recipe-video-url"
+									name="videoUrl"
+									type="url"
+									autocomplete="off"
+									inputmode="url"
+									placeholder="https://www.youtube.com/watch?v=..."
+									value={formValues.videoUrl ?? ''}
+									aria-invalid={videoUrlError ? 'true' : undefined}
+									aria-describedby={videoUrlError ? 'recipe-video-url-error' : undefined}
+								/>
+								<p id="recipe-video-url-error" class="field-error" data-error-for="videoUrl" hidden={!videoUrlError}>
+									{videoUrlError ?? ''}
+								</p>
+							</div>
+
+							<div class="field-row">
+								<div class="field">
+									<label for="recipe-creator">
+										Tu nombre o nombre del creador <span class="required" aria-hidden="true">*</span>
+									</label>
+									<input
+										id="recipe-creator"
+										name="creator"
+										type="text"
+										required
+										maxlength={MAX_CREATOR_LENGTH}
+										autocomplete="name"
+										placeholder="Ej. Cocina con Ana"
+										value={formValues.creator ?? ''}
+										aria-invalid={creatorError ? 'true' : undefined}
+										aria-describedby={creatorError ? 'recipe-creator-error' : undefined}
+									/>
+									<p id="recipe-creator-error" class="field-error" data-error-for="creator" hidden={!creatorError}>
+										{creatorError ?? ''}
+									</p>
+								</div>
+
+								<div class="field">
+									<label for="recipe-profile">Enlace a tu perfil o red social (opcional)</label>
+									<input
+										id="recipe-profile"
+										name="profile"
+										type="url"
+										autocomplete="off"
+										inputmode="url"
+										placeholder="https://www.instagram.com/..."
+										value={formValues.profile ?? ''}
+										aria-invalid={profileError ? 'true' : undefined}
+										aria-describedby={profileError ? 'recipe-profile-error' : undefined}
+									/>
+									<p id="recipe-profile-error" class="field-error" data-error-for="profile" hidden={!profileError}>
+										{profileError ?? ''}
+									</p>
+								</div>
+							</div>
+
+							<div class="field">
+								<label for="recipe-email">
+									Tu correo electrónico <span class="required" aria-hidden="true">*</span>
+								</label>
+								<input
+									id="recipe-email"
+									name="email"
+									type="email"
+									required
+									autocomplete="email"
+									placeholder="tu@correo.com"
+									value={formValues.email ?? ''}
+									aria-invalid={emailError ? 'true' : undefined}
+									aria-describedby={emailError ? 'recipe-email-error' : undefined}
+								/>
+								<p id="recipe-email-error" class="field-error" data-error-for="email" hidden={!emailError}>
+									{emailError ?? ''}
+								</p>
+							</div>
+
+							<div class="field field--checkbox">
+								<div class="checkbox-row">
+									<input
+										id="recipe-marketing"
+										name="marketingConsent"
+										type="checkbox"
+										value="1"
+										checked={formValues.marketingConsent === true ? true : undefined}
+										aria-invalid={marketingError ? 'true' : undefined}
+										aria-describedby={marketingError ? 'recipe-marketing-error' : undefined}
+									/>
+									<label for="recipe-marketing">
+										Acepto recibir novedades o comunicaciones futuras de Peca Sano (opcional).
+									</label>
+								</div>
+								<p
+									id="recipe-marketing-error"
+									class="field-error"
+									data-error-for="marketingConsent"
+									hidden={!marketingError}
+								>
+									{marketingError ?? ''}
+								</p>
+							</div>
+						</div>
+
+						<p class="privacy-notice">
+							La receta no se publica automáticamente: pasa por revisión manual y comprobación nutricional. Tu correo
+							electrónico nunca se publica y solo se usa para avisos sobre esta propuesta (o también para novedades
+							futuras únicamente si marcas la casilla opcional). Más información en{' '}
+							<a href="/privacidad-y-cookies/">Privacidad y cookies</a>.
+						</p>
+
+						<div class="actions">
+							<button type="submit" class="submit-button" data-submit-button>
+								Enviar receta
+							</button>
+						</div>
+					</form>
+				</section>
+			)
+		}
+	</div>
+</Layout>
+
+<script>
+	type ApiErrorItem = { field?: string; message?: string };
+	type ApiResponse = {
+		ok?: boolean;
+		message?: string;
+		errors?: ApiErrorItem[];
+	};
+
+	const FIELD_IDS: Record<string, { inputId: string; errorId: string }> = {
+		name: { inputId: 'recipe-name', errorId: 'recipe-name-error' },
+		description: { inputId: 'recipe-description', errorId: 'recipe-description-error' },
+		tags: { inputId: 'recipe-tags', errorId: 'recipe-tags-error' },
+		servings: { inputId: 'recipe-servings', errorId: 'recipe-servings-error' },
+		totalMinutes: { inputId: 'recipe-minutes', errorId: 'recipe-minutes-error' },
+		difficulty: { inputId: 'recipe-difficulty', errorId: 'recipe-difficulty-error' },
+		ingredientsText: { inputId: 'recipe-ingredients', errorId: 'recipe-ingredients-error' },
+		stepsText: { inputId: 'recipe-steps', errorId: 'recipe-steps-error' },
+		videoUrl: { inputId: 'recipe-video-url', errorId: 'recipe-video-url-error' },
+		creator: { inputId: 'recipe-creator', errorId: 'recipe-creator-error' },
+		profile: { inputId: 'recipe-profile', errorId: 'recipe-profile-error' },
+		email: { inputId: 'recipe-email', errorId: 'recipe-email-error' },
+		marketingConsent: { inputId: 'recipe-marketing', errorId: 'recipe-marketing-error' },
+	};
+
+	for (const form of document.querySelectorAll<HTMLFormElement>('form[data-recipe-submission-form]')) {
+		const submitButton = form.querySelector<HTMLButtonElement>('[data-submit-button]');
+		const errorSummary = form.querySelector<HTMLElement>('[data-error-summary]');
+		const errorList = form.querySelector<HTMLUListElement>('[data-error-list]');
+		const successBox = form.querySelector<HTMLElement>('[data-success-box]');
+		const successMessage = form.querySelector<HTMLElement>('[data-success-message]');
+
+		if (!submitButton || !errorSummary || !errorList || !successBox || !successMessage) continue;
+
+		const defaultButtonLabel = submitButton.textContent?.trim() || 'Enviar receta';
+		let submitting = false;
+
+		const clearFieldErrors = () => {
+			for (const { inputId, errorId } of Object.values(FIELD_IDS)) {
+				const input = form.querySelector<HTMLElement>(`#${inputId}`);
+				const errorEl = form.querySelector<HTMLElement>(`#${errorId}`);
+				if (input) {
+					input.removeAttribute('aria-invalid');
+					input.removeAttribute('aria-describedby');
+				}
+				if (errorEl) {
+					errorEl.textContent = '';
+					errorEl.hidden = true;
+				}
+			}
+		};
+
+		const showErrors = (messages: string[], fieldErrors: ApiErrorItem[]) => {
+			successBox.hidden = true;
+			successMessage.textContent = '';
+			clearFieldErrors();
+
+			const grouped = new Map<string, string[]>();
+			for (const err of fieldErrors) {
+				if (!err.field || !err.message) continue;
+				const list = grouped.get(err.field) ?? [];
+				list.push(err.message);
+				grouped.set(err.field, list);
+			}
+
+			let firstInvalidInput: HTMLElement | null = null;
+			for (const [field, fieldMessages] of grouped) {
+				const refs = FIELD_IDS[field];
+				if (!refs) continue;
+				const input = form.querySelector<HTMLElement>(`#${refs.inputId}`);
+				const errorEl = form.querySelector<HTMLElement>(`#${refs.errorId}`);
+				if (input) {
+					input.setAttribute('aria-invalid', 'true');
+					input.setAttribute('aria-describedby', refs.errorId);
+					if (!firstInvalidInput) {
+						firstInvalidInput =
+							input.tagName === 'FIELDSET'
+								? (input.querySelector<HTMLElement>('input, select, textarea') ?? input)
+								: input;
+					}
+				}
+				if (errorEl) {
+					errorEl.textContent = fieldMessages.join(' ');
+					errorEl.hidden = false;
+				}
+			}
+
+			const uniqueMessages: string[] = [];
+			for (const msg of messages) {
+				if (msg && !uniqueMessages.includes(msg)) uniqueMessages.push(msg);
+			}
+			for (const err of fieldErrors) {
+				if (err.message && !uniqueMessages.includes(err.message)) uniqueMessages.push(err.message);
+			}
+			if (uniqueMessages.length === 0) {
+				uniqueMessages.push('No se ha podido procesar el envío. Revisa los datos e inténtalo de nuevo.');
+			}
+
+			errorList.replaceChildren(
+				...uniqueMessages.map((msg) => {
+					const li = document.createElement('li');
+					li.textContent = msg;
+					return li;
+				}),
+			);
+			errorSummary.hidden = false;
+
+			if (firstInvalidInput) {
+				firstInvalidInput.focus();
+			} else {
+				errorSummary.focus();
+			}
+		};
+
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (submitting) return;
+
+			submitting = true;
+			submitButton.disabled = true;
+			submitButton.textContent = 'Enviando…';
+
+			try {
+				const response = await fetch(form.action, {
+					method: 'POST',
+					body: new FormData(form),
+					headers: { Accept: 'application/json' },
+				});
+
+				let payload: ApiResponse | null = null;
+				try {
+					payload = (await response.json()) as ApiResponse;
+				} catch {
+					payload = null;
+				}
+
+				if (response.ok && payload?.ok) {
+					clearFieldErrors();
+					errorSummary.hidden = true;
+					errorList.replaceChildren();
+					successMessage.textContent =
+						payload.message ||
+						'¡Gracias! Hemos recibido tu propuesta de receta. Queda pendiente de revisión manual antes de decidir si se incorpora al catálogo.';
+					successBox.hidden = false;
+					form.reset();
+					successBox.focus();
+					return;
+				}
+
+				const topMessages = payload?.message ? [payload.message] : [];
+				const fieldErrors = Array.isArray(payload?.errors) ? payload.errors : [];
+				showErrors(topMessages, fieldErrors);
+			} catch {
+				showErrors(
+					['No se ha podido enviar el formulario en este momento. Comprueba tu conexión e inténtalo de nuevo.'],
+					[],
+				);
+			} finally {
+				submitting = false;
+				submitButton.disabled = false;
+				submitButton.textContent = defaultButtonLabel;
+			}
+		});
+	}
+</script>
+
+<style>
+	.submission-page {
+		max-width: 48rem;
+		margin-inline: auto;
+	}
+
+	.back {
+		margin: 0 0 1rem;
+		font-size: 0.9375rem;
+	}
+
+	.back a {
+		text-decoration: none;
+	}
+
+	.back a:hover {
+		text-decoration: underline;
+	}
+
+	.submission-panel,
+	.status-card {
+		position: relative;
+		padding: 1.25rem 1rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+		min-width: 0;
+	}
+
+	.status-card--success {
+		border-color: #a9cbb4;
+		background: #edf6f0;
+		color: #1f4b2f;
+	}
+
+	h1 {
+		margin: 0 0 0.625rem;
+		font-family: var(--font-heading);
+		font-size: 1.75rem;
+		line-height: 1.2;
+	}
+
+	.status-card p {
+		margin: 0 0 1rem;
+	}
+
+	.status-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-bottom: 0;
+	}
+
+	.action-link {
+		display: inline-block;
+		padding: 0.5rem 1.125rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.action-link:hover {
+		background: #245536;
+		border-color: #245536;
+	}
+
+	.action-link--secondary {
+		background: var(--color-surface);
+		color: var(--color-accent);
+	}
+
+	.action-link--secondary:hover {
+		background: var(--color-chip);
+		border-color: var(--color-accent);
+	}
+
+	.intro {
+		margin: 0 0 1.25rem;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+	}
+
+	.submission-form {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 1.125rem;
+		min-width: 0;
+	}
+
+	/* Visually hidden off-screen without display:none so naive bots still fill it. */
+	.honeypot {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	.fields {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	.field-row,
+	.field-row-3 {
+		display: grid;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+		min-width: 0;
+	}
+
+	.tag-fieldset {
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	label,
+	.tag-fieldset legend {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: var(--color-ink);
+	}
+
+	.tag-fieldset legend {
+		padding: 0;
+		margin-bottom: 0.375rem;
+	}
+
+	.tag-grid {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.tag-option {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.375rem 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		background: var(--color-bg);
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--color-ink);
+		cursor: pointer;
+		transition: background-color 120ms ease, border-color 120ms ease;
+	}
+
+	.tag-option:hover {
+		background: var(--color-chip);
+	}
+
+	.tag-option:has(input:checked) {
+		border-color: var(--color-accent);
+		background: var(--color-accent-soft);
+		color: var(--color-accent);
+	}
+
+	.tag-option input[type='checkbox'] {
+		margin: 0;
+		width: 1rem;
+		height: 1rem;
+		accent-color: var(--color-accent);
+		cursor: pointer;
+	}
+
+	.required {
+		color: #9f2d20;
+	}
+
+	input[type='url'],
+	input[type='text'],
+	input[type='email'],
+	input[type='number'],
+	select,
+	textarea {
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		padding: 0.625rem 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 1rem;
+		line-height: 1.4;
+	}
+
+	textarea {
+		resize: vertical;
+		min-height: 7.5rem;
+	}
+
+	input[type='url']:focus-visible,
+	input[type='text']:focus-visible,
+	input[type='email']:focus-visible,
+	input[type='number']:focus-visible,
+	select:focus-visible,
+	textarea:focus-visible,
+	input[type='checkbox']:focus-visible,
+	.submit-button:focus-visible,
+	.privacy-notice a:focus-visible,
+	.action-link:focus-visible,
+	.back a:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.privacy-notice a:focus-visible,
+	.back a:focus-visible {
+		border-radius: 0.25rem;
+	}
+
+	.action-link:focus-visible {
+		border-radius: 999px;
+	}
+
+	input[aria-invalid='true'],
+	select[aria-invalid='true'],
+	textarea[aria-invalid='true'] {
+		border-color: #9f2d20;
+		background: #fff8f7;
+	}
+
+	.field--checkbox {
+		gap: 0.25rem;
+	}
+
+	.checkbox-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.625rem;
+	}
+
+	.checkbox-row input[type='checkbox'] {
+		flex: 0 0 auto;
+		width: 1.125rem;
+		height: 1.125rem;
+		margin: 0.2rem 0 0;
+		accent-color: var(--color-accent);
+		cursor: pointer;
+	}
+
+	.checkbox-row label {
+		font-weight: 400;
+		line-height: 1.45;
+		cursor: pointer;
+	}
+
+	.field-error {
+		margin: 0;
+		color: #9f2d20;
+		font-size: 0.875rem;
+		font-weight: 500;
+	}
+
+	.feedback {
+		padding: 0.875rem 1rem;
+		border-radius: 0.5rem;
+		font-size: 0.9375rem;
+	}
+
+	.feedback:focus {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.feedback--error {
+		border: 1px solid #d9a098;
+		background: #fff5f3;
+		color: #7c2016;
+	}
+
+	.feedback-title {
+		margin: 0 0 0.375rem;
+		font-weight: 600;
+	}
+
+	.feedback--error ul {
+		margin: 0;
+		padding-left: 1.25rem;
+	}
+
+	.feedback--success {
+		border: 1px solid #a9cbb4;
+		background: #edf6f0;
+		color: #1f4b2f;
+	}
+
+	.feedback--success p {
+		margin: 0;
+		font-weight: 500;
+	}
+
+	.privacy-notice {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		line-height: 1.5;
+	}
+
+	.privacy-notice a {
+		font-weight: 600;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.submit-button {
+		padding: 0.625rem 1.375rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.submit-button:hover:not(:disabled) {
+		background: #245536;
+		border-color: #245536;
+	}
+
+	.submit-button:disabled {
+		opacity: 0.65;
+		cursor: wait;
+	}
+
+	@media (min-width: 40rem) {
+		.submission-panel,
+		.status-card {
+			padding: 1.5rem;
+		}
+
+		.field-row {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
+
+		.field-row-3 {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+		}
+	}
+</style>

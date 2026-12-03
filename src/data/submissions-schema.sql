@@ -57,3 +57,33 @@ ALTER TABLE submission_rate_limits ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA public TO service_role;
 GRANT ALL ON TABLE public.video_submissions, public.dish_video_overrides, public.submission_rate_limits TO service_role;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
+-- Propuestas de recetas nuevas desde cero — Spec 010
+CREATE TABLE IF NOT EXISTS recipe_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  description TEXT,
+  tags TEXT[] NOT NULL DEFAULT '{}',
+  servings INTEGER NOT NULL,
+  total_minutes INTEGER NOT NULL,
+  difficulty TEXT NOT NULL,
+  ingredients_text TEXT NOT NULL,
+  steps_text TEXT NOT NULL,
+  video_url TEXT,
+  creator TEXT NOT NULL,
+  profile TEXT,
+  email TEXT NOT NULL,
+  marketing_consent BOOLEAN NOT NULL DEFAULT FALSE,
+  marketing_consent_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'aprobado', 'rechazado')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  moderated_at TIMESTAMPTZ
+);
+
+-- Ordenación rápida de la cola de moderación de recetas (más antiguas primero).
+CREATE INDEX IF NOT EXISTS idx_recipe_submissions_status_created
+  ON recipe_submissions (status, created_at);
+
+ALTER TABLE recipe_submissions ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON TABLE public.recipe_submissions TO service_role;
