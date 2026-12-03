@@ -6,6 +6,7 @@
 import { Image } from 'astro:assets';
 import genericImage from '../assets/plato-sin-foto.svg';
 import { getPhoto } from '../data/catalog';
+import type { DishTag } from '../lib/tags';
 
 interface Props {
 	/** File name inside src/assets/dishes/, already validated by the catalog. */
@@ -16,14 +17,39 @@ interface Props {
 	width?: number;
 	/** `eager` for the first image of a page, `lazy` otherwise. */
 	loading?: 'eager' | 'lazy';
+	/** Optional primary dish tag used to tint the placeholder editorial frame. */
+	themeTag?: DishTag | undefined;
 	class?: string;
 }
 
-const { photo, name, width = 640, loading = 'lazy', class: className } = Astro.props;
+const PLACEHOLDER_TINTS: Record<DishTag, string> = {
+	hamburguesas: '#f6eae4',
+	'comida-rapida': '#f6eae4',
+	asiatica: '#e8f0ea',
+	bowls: '#e8f0ea',
+	desayunos: '#f7f0df',
+	postres: '#f7f0df',
+	italiana: '#f2ebe4',
+	navidenas: '#f2ebe4',
+};
+const DEFAULT_PLACEHOLDER_TINT = '#efeae0';
+
+const {
+	photo,
+	name,
+	width = 640,
+	loading = 'lazy',
+	themeTag,
+	class: className,
+} = Astro.props;
 const image = photo === undefined ? undefined : getPhoto(photo);
+const placeholderBg = themeTag ? PLACEHOLDER_TINTS[themeTag] : DEFAULT_PLACEHOLDER_TINT;
 ---
 
-<div class:list={['dish-photo', className]}>
+<div
+	class:list={['dish-photo', !image && 'is-placeholder', className]}
+	style={!image ? `--placeholder-bg: ${placeholderBg}` : undefined}
+>
 	{
 		image ? (
 			<Image src={image} alt={name} width={width} loading={loading} />
@@ -37,7 +63,11 @@ const image = photo === undefined ? undefined : getPhoto(photo);
 	.dish-photo {
 		aspect-ratio: 4 / 3;
 		overflow: hidden;
-		background: #ecefe6; /* same colour as the generic image's background */
+		background: #efeae0;
+	}
+
+	.dish-photo.is-placeholder {
+		background: var(--placeholder-bg, #efeae0);
 	}
 
 	.dish-photo :global(img) {

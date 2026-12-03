@@ -904,7 +904,7 @@ const serializedData = JSON.stringify({
 	.filters-toggle[aria-expanded='true'],
 	.filters-toggle[data-has-active='true'] {
 		border-color: var(--color-accent);
-		background: var(--color-chip);
+		background: var(--color-accent-soft, #e7f0ea);
 		color: var(--color-accent);
 	}
 
@@ -916,7 +916,7 @@ const serializedData = JSON.stringify({
 	.toggle-badge {
 		font-size: 0.8125rem;
 		font-weight: 700;
-		color: var(--color-accent);
+		color: var(--color-spice, #c83e2b);
 	}
 
 	/* Row 2: Temáticas pills */
@@ -974,7 +974,12 @@ const serializedData = JSON.stringify({
 
 	.pill-option:hover span {
 		border-color: var(--color-accent);
-		background: var(--color-chip);
+		background: var(--color-accent-soft, #e7f0ea);
+	}
+
+	.pill-option--exclude:hover span {
+		border-color: var(--color-spice, #c83e2b);
+		background: var(--color-spice-soft, #fbece9);
 	}
 
 	.pill-option input:checked + span {
@@ -984,8 +989,8 @@ const serializedData = JSON.stringify({
 	}
 
 	.pill-option--exclude input:checked + span {
-		background: var(--color-ink);
-		border-color: var(--color-ink);
+		background: var(--color-spice, #c83e2b);
+		border-color: var(--color-spice, #c83e2b);
 		color: #ffffff;
 	}
 
@@ -1144,7 +1149,7 @@ const serializedData = JSON.stringify({
 	}
 
 	.tab-badge--exclude {
-		background: var(--color-ink);
+		background: var(--color-spice, #c83e2b);
 	}
 
 	.ingredient-search-box {
@@ -1277,8 +1282,8 @@ const serializedData = JSON.stringify({
 		padding: 0.22rem 0.6rem;
 		border: 1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
 		border-radius: 999px;
-		background: var(--color-chip);
-		color: var(--color-ink);
+		background: var(--color-accent-soft, #e7f0ea);
+		color: var(--color-accent);
 		font: inherit;
 		font-size: 0.8125rem;
 		font-weight: 500;
@@ -1295,7 +1300,13 @@ const serializedData = JSON.stringify({
 	}
 
 	.active-chips :global(.active-chip--exclude) {
-		border-color: color-mix(in srgb, var(--color-ink) 35%, var(--color-border));
+		border-color: color-mix(in srgb, var(--color-spice, #c83e2b) 35%, var(--color-border));
+		background: var(--color-spice-soft, #fbece9);
+		color: var(--color-spice, #c83e2b);
+	}
+
+	.active-chips :global(.active-chip--exclude:hover) {
+		border-color: var(--color-spice, #c83e2b);
 		background: var(--color-surface);
 	}
 
@@ -1307,7 +1318,8 @@ const serializedData = JSON.stringify({
 	.active-chips :global(.active-chip__x) {
 		font-size: 1rem;
 		line-height: 1;
-		color: var(--color-muted);
+		color: currentColor;
+		opacity: 0.75;
 	}
 
 	.clear-all-btn {

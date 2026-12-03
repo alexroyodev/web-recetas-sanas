@@ -47,7 +47,12 @@ const selectableIngredients = collectSelectableIngredients(dishes, site.foods);
 ---
 
 <Layout title="Platos">
-	<h1>Platos</h1>
+	<header class="catalog-hero">
+		<h1>Los caprichos de siempre, medidos al gramo.</h1>
+		<p class="catalog-lead">
+			Recetas de restaurante recreadas en versión sana, con ingredientes en crudo y macros exactas.
+		</p>
+	</header>
 	{
 		dishes.length === 0 ? (
 			<p class="empty">Aún no hay platos</p>
@@ -71,17 +76,35 @@ const selectableIngredients = collectSelectableIngredients(dishes, site.foods);
 </Layout>
 
 <style>
-	h1 {
-		margin: 0 0 1.25rem;
+	.catalog-hero {
+		margin: 0 0 1.5rem;
+		padding: 0.75rem 0 1.5rem;
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.catalog-hero h1 {
+		margin: 0;
+		max-width: 20ch;
+		color: var(--color-ink);
 		font-family: var(--font-heading);
-		font-size: 2rem;
-		line-height: 1.2;
+		font-size: clamp(2rem, 4.5vw, 3.15rem);
+		font-weight: 700;
+		line-height: 1.08;
+		letter-spacing: -0.025em;
+	}
+
+	.catalog-lead {
+		margin: 0.875rem 0 0;
+		max-width: 52ch;
+		color: var(--color-muted);
+		font-size: clamp(1rem, 1.4vw, 1.0625rem);
+		line-height: 1.55;
 	}
 
 	.grid {
 		display: grid;
 		grid-template-columns: 1fr;
-		gap: 1rem;
+		gap: 1.125rem;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -97,15 +120,20 @@ const selectableIngredients = collectSelectableIngredients(dishes, site.foods);
 	}
 
 	@media (min-width: 40rem) {
+		.catalog-hero {
+			padding: 1.25rem 0 1.75rem;
+		}
+
 		.grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 1.25rem;
+			gap: 1.375rem;
 		}
 	}
 
 	@media (min-width: 64rem) {
 		.grid {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 1.5rem;
 		}
 	}
 

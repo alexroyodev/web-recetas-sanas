@@ -77,7 +77,7 @@ const currentPath = withoutTrailingSlash(Astro.url.pathname);
 		<header class="site-header">
 			<div class="container">
 				<a class="brand" href="/">
-					<BrandLogo size={30} />
+					<BrandLogo size={32} />
 					<span>{SITE_NAME}</span>
 				</a>
 			</div>
@@ -106,13 +106,16 @@ const currentPath = withoutTrailingSlash(Astro.url.pathname);
 <style is:global>
 	:root {
 		color-scheme: light;
-		--color-bg: #f8f6f1;
+		--color-bg: #fbf8f1;
 		--color-surface: #ffffff;
-		--color-ink: #1f2a24;
-		--color-muted: #5a665e;
-		--color-border: #e2e0d8;
-		--color-accent: #2f6b45;
-		--color-chip: #edf1e9;
+		--color-ink: #161e19;
+		--color-muted: #525e56;
+		--color-border: #e5dfd2;
+		--color-accent: #1e4d32;
+		--color-accent-soft: #e7f0ea;
+		--color-spice: #c83e2b;
+		--color-spice-soft: #fbece9;
+		--color-chip: #f0ebe0;
 		--color-draft-bg: #fff4d6;
 		--color-draft-border: #e3c46a;
 		--color-draft-text: #6b4e00;
@@ -208,17 +211,18 @@ const currentPath = withoutTrailingSlash(Astro.url.pathname);
 	.site-header .container {
 		display: flex;
 		align-items: center;
-		min-height: 3.5rem;
+		min-height: 4rem;
 	}
 
 	.brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.55rem;
 		color: var(--color-accent);
 		font-family: var(--font-heading);
-		font-size: 1.25rem;
+		font-size: 1.375rem;
 		font-weight: 700;
+		letter-spacing: -0.02em;
 		text-decoration: none;
 	}
 
