@@ -28,11 +28,13 @@ function requiredMessage(invalid: string) {
   return (issue: IssueInput) => (issue.input === undefined ? 'es obligatorio' : invalid);
 }
 
-/** Required text: trimmed; empty or whitespace-only counts as missing (RF-5, RF-22). */
+/** Required text: trimmed; missing, null, empty or whitespace-only counts as missing; other non-strings report "debe ser un texto" (RF-5, RF-22). */
 export function requiredText() {
   return z.preprocess(
-    normalizeText,
-    z.string({ error: 'es obligatorio y no puede estar vacío' }),
+    blankToUndefined,
+    z.string({
+      error: (issue) => (issue.input === undefined ? 'es obligatorio y no puede estar vacío' : 'debe ser un texto'),
+    }),
   );
 }
 
@@ -283,10 +285,58 @@ export const dishFieldSchemas = {
   draft: z.boolean({ error: 'debe ser true o false' }).default(false),
 };
 
-/** Strict schema of a published dish. */
-export const publishedDishSchema = z.object(dishFieldSchemas, {
-  error: 'el plato debe ser un conjunto de campos (nombre, descripción, ingredientes…)',
-});
+/** Top-level keys allowed on a published dish: any other key is unknown. */
+export const DISH_KEYS = [
+  'name',
+  'description',
+  'photo',
+  'inspiredBy',
+  'totalMinutes',
+  'difficulty',
+  'servings',
+  'ingredients',
+  'steps',
+  'videos',
+  'tags',
+  'draft',
+] as const;
+
+const DISH_FIELD_KEYS = Object.keys(dishFieldSchemas) as (keyof typeof dishFieldSchemas)[];
+
+const dishObjectSchema = z.object(dishFieldSchemas);
+type ParsedDishFields = z.output<typeof dishObjectSchema>;
+
+/**
+ * Strict schema of a published dish. Uses `z.looseObject` so unknown top-level keys reach
+ * the refinement and report one issue per key with its own path, mirroring `makeIngredientSchema`.
+ * `videos` and `tags` are allowed here and validated separately in `catalog.ts`.
+ */
+export const publishedDishSchema = z
+  .looseObject(dishFieldSchemas, {
+    error: 'el plato debe ser un conjunto de campos (nombre, descripción, ingredientes…)',
+  })
+  .superRefine(
+    (dish, ctx) => {
+      for (const key of Object.keys(dish)) {
+        if (!(DISH_KEYS as readonly string[]).includes(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `clave desconocida "${key}"`,
+            input: (dish as Record<string, unknown>)[key],
+          });
+        }
+      }
+    },
+    { when: isObjectPayload },
+  )
+  .transform((dish): ParsedDishFields => {
+    const known: Record<string, unknown> = {};
+    for (const key of DISH_FIELD_KEYS) {
+      if (Object.hasOwn(dish, key) && dish[key] !== undefined) known[key] = dish[key];
+    }
+    return known as ParsedDishFields;
+  });
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
 export type IngredientGroup = z.output<typeof ingredientGroupSchema>;

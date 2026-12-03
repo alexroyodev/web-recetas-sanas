@@ -122,6 +122,34 @@ describe('publishedDishSchema — invalid data reports the right field (RF-1, RF
   });
 });
 
+describe('publishedDishSchema — non-string required text (name, description)', () => {
+  function issues(data: Record<string, unknown>): { field: string; message: string }[] {
+    const result = publishedDishSchema.safeParse(data);
+    if (result.success) return [];
+    return result.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message }));
+  }
+
+  it.each([1984, true, false, ['Pollo'], { text: 'Pollo' }])('reports "debe ser un texto" for name = %j', (value) => {
+    expect(issues(withField('name', value))).toEqual([{ field: 'name', message: 'debe ser un texto' }]);
+  });
+
+  it.each([1984, true, ['Desc'], { text: 'Desc' }])('reports "debe ser un texto" for description = %j', (value) => {
+    expect(issues(withField('description', value))).toEqual([{ field: 'description', message: 'debe ser un texto' }]);
+  });
+
+  it.each([undefined, null, '', '   '])('still reports "es obligatorio y no puede estar vacío" for missing/blank name (%j)', (value) => {
+    expect(issues(withField('name', value))).toEqual([
+      { field: 'name', message: 'es obligatorio y no puede estar vacío' },
+    ]);
+  });
+
+  it.each([undefined, null, '', '   '])('still reports "es obligatorio y no puede estar vacío" for missing/blank description (%j)', (value) => {
+    expect(issues(withField('description', value))).toEqual([
+      { field: 'description', message: 'es obligatorio y no puede estar vacío' },
+    ]);
+  });
+});
+
 describe('publishedDishSchema — photo (RF-3)', () => {
   it.each([
     'https://example.com/foto.jpg',
@@ -525,9 +553,42 @@ describe('unknown keys in an ingredient of a published dish (spec 002, RF-11, RF
   it('accepts every valid key at once', () => {
     expect(ingredientIssues([{ name: 'Huevo', grams: 60, note: '1 grande', food: 'huevo' }])).toEqual([]);
   });
+});
 
-  it('does not report unknown keys at dish level (out of scope)', () => {
-    expect(failingFields({ ...validDish(), calorias: 300 })).toEqual([]);
+describe('unknown keys at dish level (publishedDishSchema)', () => {
+  function issues(data: Record<string, unknown>): { field: string; message: string }[] {
+    const result = publishedDishSchema.safeParse(data);
+    if (result.success) return [];
+    return result.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message }));
+  }
+
+  it('reports one error per unknown top-level key with its own path and Spanish message', () => {
+    expect(issues({ ...validDish(), vidoes: [], inspiredby: 'Restaurante X' })).toEqual([
+      { field: 'vidoes', message: 'clave desconocida "vidoes"' },
+      { field: 'inspiredby', message: 'clave desconocida "inspiredby"' },
+    ]);
+  });
+
+  it('reports unknown top-level keys together with other field errors (RF-25)', () => {
+    expect(issues({ ...validDish(), servings: 0, calorias: 300 })).toEqual([
+      { field: 'servings', message: 'debe ser un número entero de 1 a 12' },
+      { field: 'calorias', message: 'clave desconocida "calorias"' },
+    ]);
+  });
+
+  it('names keys that also exist on every object (e.g. "constructor") as unknown', () => {
+    expect(issues({ ...validDish(), constructor: 1, toString: 'x' })).toEqual([
+      { field: 'constructor', message: 'clave desconocida "constructor"' },
+      { field: 'toString', message: 'clave desconocida "toString"' },
+    ]);
+  });
+
+  it('accepts known top-level keys validated outside the schema (videos, tags)', () => {
+    const result = publishedDishSchema.safeParse({ ...validDish(), videos: [], tags: ['bowls'] });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data).not.toHaveProperty('videos');
+    expect(result.data).not.toHaveProperty('tags');
   });
 });
 

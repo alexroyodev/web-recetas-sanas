@@ -130,11 +130,14 @@ describe('validateVideos (published dish)', () => {
   });
 
   it('rejects a missing, empty, whitespace-only or numeric creator (RF-3)', () => {
-    for (const creator of [undefined, '', '   ', 42]) {
+    for (const creator of [undefined, '', '   ']) {
       const raw = creator === undefined ? [{ url: YT_URL }] : [video({ creator })];
       const { issues } = validateVideos(raw);
       expect(issues).toEqual([{ path: ['videos', 0, 'creator'], message: 'es obligatorio y no puede estar vacío' }]);
     }
+    expect(validateVideos([video({ creator: 42 })]).issues).toEqual([
+      { path: ['videos', 0, 'creator'], message: 'debe ser un texto' },
+    ]);
   });
 
   it('treats an empty, whitespace-only or null profile as not given (RF-4)', () => {

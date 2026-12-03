@@ -1,16 +1,16 @@
 ---
 /**
- * "Plato no encontrado" (RF-17). The static build writes it as dist/404.html, which
- * `astro preview` and Vercel serve for any address without a page: a dish that does not exist
- * or a draft, which has no page in the published site (RF-27).
+ * "Página no encontrada" (RF-17). The static build writes it as dist/404.html, which
+ * `astro preview` and Vercel serve for any address without a page: a dish that does not exist,
+ * a draft (which has no page in the published site, RF-27), or any other unknown URL.
  */
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Plato no encontrado" description="No hemos encontrado este plato." noindex={true}>
+<Layout title="Página no encontrada" description="La dirección que buscas no existe o ya no está disponible." noindex={true}>
 	<section class="not-found">
-		<h1>Plato no encontrado</h1>
-		<p>La dirección no corresponde a ningún plato publicado.</p>
+		<h1>Página no encontrada</h1>
+		<p>La dirección que buscas no existe o ya no está disponible.</p>
 		<p><a class="to-list" href="/">Ver todos los platos</a></p>
 	</section>
 </Layout>

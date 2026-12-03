@@ -157,13 +157,15 @@ function ingredientLabel(ingredient: unknown, index: PropertyKey, globalIndex: n
 function describeField(path: Path, data: unknown): string {
   const [key, index, ...rest] = path;
   if (key === undefined) return 'plato';
-  if (index === undefined) return FIELD_LABELS[String(key)] ?? String(key);
+  const keyName = String(key);
+  const topLabel = Object.hasOwn(FIELD_LABELS, keyName) ? FIELD_LABELS[keyName]! : keyName;
+  if (index === undefined) return topLabel;
   if (key === 'steps') return `paso ${position(index)}`;
   // "vídeo 2: dirección" (spec 003, RF-14).
   if (key === 'videos') return withSubfield(`vídeo ${position(index)}`, rest[0], VIDEO_LABELS);
   // "temáticas 2" (spec 006, RF-2).
   if (key === 'tags') return `temáticas ${position(index)}`;
-  if (key !== 'ingredients') return [FIELD_LABELS[String(key)] ?? String(key), ...path.slice(1).map(String)].join('.');
+  if (key !== 'ingredients') return [topLabel, ...path.slice(1).map(String)].join('.');
 
   const entries = asRecord(data).ingredients;
   const entry = itemAt(entries, index);

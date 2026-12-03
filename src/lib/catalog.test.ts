@@ -567,6 +567,43 @@ describe('unknown keys of ingredients in the catalog (spec 002, RF-11, RF-28)', 
   });
 });
 
+describe('unknown keys at dish level in the catalog', () => {
+  it('reports unknown top-level keys on a published dish', () => {
+    const { errors, published } = validateCatalog(
+      [validEntry('pollo', 'Pollo', { vidoes: [], inspiredby: 'Restaurante X' })],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(published).toEqual([]);
+    expect(formatValidationErrors(errors).split('\n').slice(1)).toEqual([
+      '- Plato "Pollo" (pollo): vidoes [vidoes] — clave desconocida "vidoes"',
+      '- Plato "Pollo" (pollo): inspiredby [inspiredby] — clave desconocida "inspiredby"',
+    ]);
+  });
+
+  it('shows an unknown top-level key like "constructor" by its name', () => {
+    const { errors } = validateCatalog([validEntry('pollo', 'Pollo', { constructor: 1 })], NO_PHOTOS, foodIndex);
+    expect(errors).toEqual([
+      {
+        dishId: 'pollo',
+        dishName: 'Pollo',
+        field: 'constructor',
+        fieldLabel: 'constructor',
+        message: 'clave desconocida "constructor"',
+      },
+    ]);
+  });
+
+  it('ignores unknown top-level keys on a draft', () => {
+    const draft = draftEntry('pollo', validDishData({ vidoes: [], inspiredby: 'Restaurante X' }));
+    const catalog = validateCatalog([draft], NO_PHOTOS, foodIndex);
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.drafts).toHaveLength(1);
+    expect(catalog.drafts[0]).not.toHaveProperty('vidoes');
+    expect(catalog.drafts[0]).not.toHaveProperty('inspiredby');
+  });
+});
+
 describe('food links of published dishes (spec 002, RF-9, RF-10, RF-12)', () => {
   /** Errors of a published dish "Pollo" with these ingredients, against the test table. */
   function linkErrors(ingredients: unknown, foods = foodIndex): ValidationError[] {
