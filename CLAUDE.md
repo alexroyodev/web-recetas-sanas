@@ -22,7 +22,7 @@ Web de recetas: platos de restaurante elegidos a mano, recreados en versión san
 ## Reglas de dominio / trampas conocidas
 - Las macros son estimaciones: cada ingrediente debe enlazar a un alimento de `data/nutrition/`; si no existe, se para y se pregunta.
 - Kcal = 4·proteína + 4·carbohidratos + 9·grasa (+ 7·alcohol si aplica). Comprobar coherencia con la kcal de la tabla.
-- Fotos: solo propias. Nunca imágenes de restaurantes ni de Google.
+- Fotos: propias o generadas con IA. Nunca imágenes de restaurantes ni de Google.
 
 ## Forma de trabajar (SDD)
 - Lee `docs/constitution.md`, `MEMORY.md` y la spec activa antes de tocar código.
