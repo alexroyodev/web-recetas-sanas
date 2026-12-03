@@ -6,17 +6,31 @@
  * current one marked with aria-current="page", and never the owner's e-mail.
  */
 import BrandLogo from '../components/BrandLogo.astro';
+import { getSiteUrl } from '../data/site-url';
+import { buildCanonicalUrl, serializeJsonLd } from '../lib/seo';
 
 interface Props {
 	/** Page title, without the site name. */
 	title?: string;
 	description?: string;
+	ogType?: 'website' | 'article';
+	imageUrl?: string;
+	noindex?: boolean;
+	jsonLd?: Record<string, unknown>;
 }
 
 const SITE_NAME = 'Peca Sano';
-const { title, description = 'Platos de restaurante recreados en versión sana, con ingredientes en gramos y pasos.' } =
-	Astro.props;
+const {
+	title,
+	description = 'Platos de restaurante recreados en versión sana, con ingredientes en gramos y pasos.',
+	ogType = 'website',
+	imageUrl,
+	noindex = false,
+	jsonLd,
+} = Astro.props;
 const fullTitle = title ? `${title} · ${SITE_NAME}` : SITE_NAME;
+const siteUrl = getSiteUrl();
+const canonicalUrl = buildCanonicalUrl(siteUrl, Astro.url.pathname);
 
 /** Legal pages linked from the footer (spec 004, RF-6, RF-7; plan, section 5). */
 const LEGAL_LINKS = [
@@ -34,6 +48,27 @@ const currentPath = withoutTrailingSlash(Astro.url.pathname);
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content={description} />
+		{
+			noindex ? (
+				<meta name="robots" content="noindex, nofollow" />
+			) : (
+				<>
+					<link rel="canonical" href={canonicalUrl} />
+					<meta property="og:type" content={ogType} />
+					<meta property="og:site_name" content={SITE_NAME} />
+					<meta property="og:locale" content="es_ES" />
+					<meta property="og:title" content={fullTitle} />
+					<meta property="og:description" content={description} />
+					<meta property="og:url" content={canonicalUrl} />
+					{imageUrl && <meta property="og:image" content={imageUrl} />}
+					<meta name="twitter:card" content={imageUrl ? 'summary_large_image' : 'summary'} />
+					<meta name="twitter:title" content={fullTitle} />
+					<meta name="twitter:description" content={description} />
+					{imageUrl && <meta name="twitter:image" content={imageUrl} />}
+				</>
+			)
+		}
+		{jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>

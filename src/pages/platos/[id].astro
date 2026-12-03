@@ -18,7 +18,9 @@ import IngredientList from '../../components/IngredientList.astro';
 import MacrosPanel from '../../components/MacrosPanel.astro';
 import ServingsSelector from '../../components/ServingsSelector.astro';
 import Layout from '../../layouts/Layout.astro';
-import { getDish, getVisibleDishes } from '../../data/catalog';
+import { getDish, getPhoto, getVisibleDishes } from '../../data/catalog';
+import { getSiteUrl } from '../../data/site-url';
+import { buildCanonicalUrl, buildRecipeJsonLd } from '../../lib/seo';
 
 export const getStaticPaths = (async () => {
 	const dishes = await getVisibleDishes();
@@ -37,9 +39,30 @@ const hasLeftColumn = dish.ingredients !== undefined || dish.nutrition.kind !== 
 const hasVideos = (dish.videos?.length ?? 0) > 0;
 const hasRightColumn = dish.steps !== undefined || hasVideos;
 const hasMeta = dish.totalMinutes !== undefined || dish.difficulty !== undefined || dish.servings !== undefined;
+
+let imageUrl: string | undefined;
+let recipeJsonLd: Record<string, unknown> | undefined;
+if (!('isDraft' in dish)) {
+	const siteUrl = getSiteUrl();
+	const canonicalUrl = buildCanonicalUrl(siteUrl, `/platos/${dish.id}/`);
+	const photo = dish.photo ? getPhoto(dish.photo) : undefined;
+	imageUrl = photo ? new URL(photo.src, siteUrl).href : undefined;
+	recipeJsonLd = buildRecipeJsonLd(dish, {
+		canonicalUrl,
+		imageUrl,
+		siteName: 'Peca Sano',
+	});
+}
 ---
 
-<Layout title={name} description={dish.description}>
+<Layout
+	title={name}
+	description={dish.description}
+	ogType={isDraft ? undefined : 'article'}
+	imageUrl={imageUrl}
+	noindex={isDraft}
+	jsonLd={recipeJsonLd}
+>
 	<article class="dish">
 		<div class="top-actions">
 			<p class="back"><a href="/">← Todos los platos</a></p>

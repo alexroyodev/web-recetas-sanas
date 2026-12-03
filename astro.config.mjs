@@ -28,6 +28,9 @@ export default defineConfig({
       MODERATION_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
       VERCEL_DEPLOY_HOOK_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
       RATE_LIMIT_SALT: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // Spec 009: SEO public base URL (optional; falls back to Vercel production URL or localhost).
+      SITE_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      VERCEL_PROJECT_PRODUCTION_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
 });
