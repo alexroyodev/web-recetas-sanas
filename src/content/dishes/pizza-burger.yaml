@@ -1,0 +1,32 @@
+name: Pizza Burger
+description: Pizza extra fina de carne picada de pollo y mozzarella acompañada de salsa burger casera ligera.
+totalMinutes: 20
+difficulty: fácil
+servings: 1
+tags: [hamburguesas, italiana, comida-rapida]
+videos:
+  - url: "https://www.tiktok.com/@soyalexroyo/video/7652997095531515158"
+    creator: Alex Royo
+    profile: "https://www.tiktok.com/@soyalexroyo"
+ingredients:
+  - title: Para la pizza
+    items:
+      - { name: Masa de pizza extra fina, grams: 140, food: masa-de-pizza }
+      - { name: Carne picada de pollo, grams: 200, food: pechuga-de-pollo }
+      - { name: Tomate frito, grams: 50, food: tomate-frito }
+      - { name: Mozzarella rallada, grams: 60, food: mozzarella }
+  - title: Para la salsa burger
+    items:
+      - { name: Yogur natural desnatado, grams: 120, note: "o proteico", food: yogur-desnatado-natural }
+      - { name: Mostaza, grams: 20, note: "un par de cucharadas", food: mostaza }
+      - { name: Kétchup zero, toTaste: true, note: "un buen chorro" }
+      - { name: Pepinillos encurtidos, toTaste: true, note: "2 pequeños, picados" }
+      - { name: "Ajo en polvo, cebolla en polvo y pimentón dulce", toTaste: true }
+steps:
+  - Saltea la carne picada de pollo en sartén hasta que esté cocida y dorada; ajusta el punto de sal y especias al gusto.
+  - Extiende la masa extra fina sobre una bandeja o piedra para horno.
+  - Reparte los 50 g de tomate frito sobre la masa en una capa fina.
+  - Distribuye la carne picada uniformemente sobre el tomate.
+  - Pon la mozzarella por encima y hornea hasta que la masa esté crujiente y el queso fundido.
+  - Mezcla el yogur natural con el kétchup zero, la mostaza, los pepinillos picados y las especias (ajo en polvo, cebolla en polvo y pimentón dulce) hasta obtener la consistencia deseada.
+  - Corta la pizza y añade la salsa burger al gusto como acompañamiento o en hilo por encima.

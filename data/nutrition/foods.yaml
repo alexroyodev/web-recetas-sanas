@@ -429,3 +429,24 @@
   protein: 7.85
   carbs: 6.73
   fat: 16.67
+
+# --- Pizza Burger ---
+# Reutiliza: pechuga-de-pollo, mozzarella, yogur-desnatado-natural, mostaza.
+
+# Ni BEDCA ni USDA SR Legacy tienen masa de pizza refrigerada genérica;
+# se usa pan plano blanco de trigo (USDA SR Legacy) como equivalente de masa fina.
+- id: masa-de-pizza
+  name: Masa de pizza fina (referencia pan plano de trigo)
+  source: { database: USDA, reference: "172816" }  # Bread, pita, white, unenriched
+  kcal: 275
+  protein: 9.1
+  carbs: 55.7
+  fat: 1.2
+
+- id: tomate-frito
+  name: Tomate frito (salsa de tomate para pizza)
+  source: { database: USDA, reference: "172880" }  # Sauce, pizza, canned, ready-to-serve
+  kcal: 54
+  protein: 2.18
+  carbs: 8.66
+  fat: 1.15
