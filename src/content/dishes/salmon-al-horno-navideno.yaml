@@ -1,4 +1,5 @@
 name: Salmón al horno con costra de nueces y miel
+photo: salmon-al-horno-navideno.jpg
 description: Lomos de salmón horneados con glaseado de miel, mostaza y limón bajo una costra crujiente de nueces, servidos con brócoli asado.
 totalMinutes: 25
 difficulty: fácil
@@ -20,3 +21,8 @@ steps:
   - Mezcla en un cuenco la miel, la mostaza, el zumo de limón y el ajo finamente picado.
   - Coloca los lomos de salmón en la bandeja, salpimienta, pincela generosamente con el glaseado y presiona las nueces picadas sobre la superficie para formar la costra.
   - Hornea 14-16 minutos hasta que el salmón esté jugoso en el centro, la costra dorada y el brócoli tierno con los bordes tostados.
+
+videos:
+  - url: "https://www.youtube.com/shorts/tbO0QFEt0nY"
+    creator: Poesía De Fogón
+    profile: "https://www.youtube.com/@poesiadefogon"

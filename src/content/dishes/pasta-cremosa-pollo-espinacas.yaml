@@ -1,4 +1,5 @@
 name: Pasta cremosa de pollo y espinacas
+photo: pasta-cremosa-pollo-espinacas.jpg
 description: Pasta integral al dente con pechuga de pollo dorada, tomate, espinacas tiernas y una salsa ligera de queso crema y ajo.
 inspiredBy: trattoria italiana
 totalMinutes: 25
@@ -21,3 +22,8 @@ steps:
   - Incorpora el tomate troceado y cocina 3 minutos; añade las espinacas frescas y remueve hasta que se reduzcan.
   - Baja el fuego, agrega el queso crema ligero junto con un chorrito del agua de cocción reservada y mezcla hasta obtener una salsa cremosa.
   - Incorpora la pasta escurrida, integra bien con la salsa ajustando el punto de sal y pimienta, y sirve al momento.
+
+videos:
+  - url: "https://www.youtube.com/shorts/Zv-_OTB5yXU"
+    creator: RecetaPixel
+    profile: "https://www.youtube.com/@RecetaPixel"
