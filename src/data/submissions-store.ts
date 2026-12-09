@@ -19,7 +19,12 @@ import {
 } from 'astro:env/server';
 import type { DishOverrideData } from '../lib/admin-dish';
 import { DIFFICULTIES, type Difficulty, type Ingredient } from '../lib/dish-schema';
+import {
+  normalizeSubscriberEmail,
+  type NewsletterSubscriberRecord,
+} from '../lib/newsletter';
 import type { RecipeSubmissionRecord } from '../lib/recipe-submissions';
+import type { RecommendedItem } from '../lib/recommended';
 import type { StoredDishVideo, SubmissionRecord, SubmissionStatus } from '../lib/submissions';
 import { isDishTag, type DishTag } from '../lib/tags';
 import type { Platform } from '../lib/video-url';
@@ -33,6 +38,18 @@ export type CreateRecipeSubmissionInput = Omit<
   RecipeSubmissionRecord,
   'id' | 'status' | 'moderatedAt'
 >;
+
+export type SubscribeNewsletterInput = {
+  email: string;
+  emailNormalized: string;
+  consentedAt: string;
+  createdAt: string;
+};
+
+export type SubscribeNewsletterResult = {
+  ok: true;
+  status: 'created' | 'already_subscribed';
+};
 
 export type CreateSubmissionResult =
   | { ok: true; record: SubmissionRecord }
@@ -76,6 +93,8 @@ export interface SubmissionsStore {
     status: 'aprobado' | 'rechazado',
     opts: { moderatedAt: string },
   ): Promise<boolean>;
+  subscribeNewsletter(input: SubscribeNewsletterInput): Promise<SubscribeNewsletterResult>;
+  listNewsletterSubscribers(): Promise<NewsletterSubscriberRecord[]>;
 }
 
 type VideoSubmissionRow = {
@@ -107,6 +126,13 @@ type DishOverrideRow = {
 };
 
 type RateLimitRow = {
+  created_at: string;
+};
+
+type NewsletterSubscriberRow = {
+  id: string;
+  email: string;
+  consented_at: string;
   created_at: string;
 };
 
@@ -166,6 +192,29 @@ function sanitizeIngredient(ingredient: Ingredient): Ingredient {
   return clean;
 }
 
+function sanitizeRecommendedItem(item: RecommendedItem): RecommendedItem {
+  const clean: RecommendedItem = {
+    name: item.name,
+    url: item.url,
+  };
+  if (item.note !== undefined) clean.note = item.note;
+  return clean;
+}
+
+function parseStoredRecommended(raw: unknown): RecommendedItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: RecommendedItem[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.name !== 'string' || typeof record.url !== 'string') continue;
+    const clean: RecommendedItem = { name: record.name, url: record.url };
+    if (typeof record.note === 'string') clean.note = record.note;
+    items.push(clean);
+  }
+  return items;
+}
+
 function sanitizeDishOverrideData(data: DishOverrideData): DishOverrideData {
   const clean: DishOverrideData = {
     name: data.name,
@@ -179,6 +228,9 @@ function sanitizeDishOverrideData(data: DishOverrideData): DishOverrideData {
     videos: data.videos.map(sanitizeStoredVideo),
   };
   if (data.inspiredBy !== undefined) clean.inspiredBy = data.inspiredBy;
+  if (data.recommended !== undefined) {
+    clean.recommended = data.recommended.map(sanitizeRecommendedItem);
+  }
   return clean;
 }
 
@@ -230,6 +282,9 @@ function parseStoredDishOverride(raw: unknown): DishOverrideData | undefined {
     videos,
   };
   if (typeof record.inspiredBy === 'string') override.inspiredBy = record.inspiredBy;
+  if (Array.isArray(record.recommended)) {
+    override.recommended = parseStoredRecommended(record.recommended);
+  }
   return override;
 }
 
@@ -572,7 +627,43 @@ export class SupabaseSubmissionsStore implements SubmissionsStore {
     }
     return Array.isArray(data) && data.length > 0;
   }
+
+  async subscribeNewsletter(input: SubscribeNewsletterInput): Promise<SubscribeNewsletterResult> {
+    const { error } = await this.client.from('newsletter_subscribers').insert({
+      email: input.email,
+      email_normalized: input.emailNormalized,
+      consented_at: input.consentedAt,
+      created_at: input.createdAt,
+    });
+    if (error) {
+      if (error.code === '23505') {
+        return { ok: true, status: 'already_subscribed' };
+      }
+      throw new Error(`Error al guardar suscriptor de newsletter en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return { ok: true, status: 'created' };
+  }
+
+  async listNewsletterSubscribers(): Promise<NewsletterSubscriberRecord[]> {
+    const { data, error } = await this.client
+      .from('newsletter_subscribers')
+      .select('id, email, consented_at, created_at')
+      .order('created_at', { ascending: false });
+    if (error) {
+      throw new Error(`Error al listar suscriptores de newsletter en Supabase (${error.code ?? 'desconocido'}).`);
+    }
+    return ((data ?? []) as NewsletterSubscriberRow[]).map((row) => ({
+      id: row.id,
+      email: row.email,
+      consentedAt: row.consented_at,
+      createdAt: row.created_at,
+    }));
+  }
 }
+
+type LocalNewsletterSubscriberRecord = NewsletterSubscriberRecord & {
+  emailNormalized?: string;
+};
 
 type LocalStoreData = {
   submissions: SubmissionRecord[];
@@ -580,6 +671,7 @@ type LocalStoreData = {
   overrides: Record<string, StoredDishVideo[]>;
   dishOverrides: Record<string, DishOverrideData>;
   rateLimits: { ipHash: string; createdAt: string }[];
+  newsletterSubscribers: LocalNewsletterSubscriberRecord[];
 };
 
 const EMPTY_LOCAL_DATA: LocalStoreData = {
@@ -588,6 +680,7 @@ const EMPTY_LOCAL_DATA: LocalStoreData = {
   overrides: {},
   dishOverrides: {},
   rateLimits: [],
+  newsletterSubscribers: [],
 };
 
 function isEnoent(err: unknown): boolean {
@@ -624,6 +717,9 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
             ? parsed.dishOverrides
             : {},
         rateLimits: Array.isArray(parsed.rateLimits) ? parsed.rateLimits : [],
+        newsletterSubscribers: Array.isArray(parsed.newsletterSubscribers)
+          ? parsed.newsletterSubscribers
+          : [],
       };
     } catch (err) {
       if (isEnoent(err)) {
@@ -633,6 +729,7 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
           overrides: { ...EMPTY_LOCAL_DATA.overrides },
           dishOverrides: { ...EMPTY_LOCAL_DATA.dishOverrides },
           rateLimits: [...EMPTY_LOCAL_DATA.rateLimits],
+          newsletterSubscribers: [...EMPTY_LOCAL_DATA.newsletterSubscribers],
         };
       }
       throw err;
@@ -865,6 +962,40 @@ export class LocalFileSubmissionsStore implements SubmissionsStore {
       await this.writeData(data);
       return true;
     });
+  }
+
+  async subscribeNewsletter(input: SubscribeNewsletterInput): Promise<SubscribeNewsletterResult> {
+    return this.withWriteLock(async () => {
+      const data = await this.readData();
+      const exists = data.newsletterSubscribers.some(
+        (entry) =>
+          (entry.emailNormalized ?? normalizeSubscriberEmail(entry.email)) === input.emailNormalized,
+      );
+      if (exists) {
+        return { ok: true, status: 'already_subscribed' };
+      }
+      data.newsletterSubscribers.push({
+        id: randomUUID(),
+        email: input.email,
+        emailNormalized: input.emailNormalized,
+        consentedAt: input.consentedAt,
+        createdAt: input.createdAt,
+      });
+      await this.writeData(data);
+      return { ok: true, status: 'created' };
+    });
+  }
+
+  async listNewsletterSubscribers(): Promise<NewsletterSubscriberRecord[]> {
+    const data = await this.readData();
+    return data.newsletterSubscribers
+      .map((entry) => ({
+        id: entry.id,
+        email: entry.email,
+        consentedAt: entry.consentedAt,
+        createdAt: entry.createdAt,
+      }))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.createdAt.localeCompare(a.createdAt));
   }
 }
 

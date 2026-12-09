@@ -16,6 +16,7 @@ import DishPhoto from '../../components/DishPhoto.astro';
 import DraftBadge from '../../components/DraftBadge.astro';
 import IngredientList from '../../components/IngredientList.astro';
 import MacrosPanel from '../../components/MacrosPanel.astro';
+import RecommendedProducts from '../../components/RecommendedProducts.astro';
 import ServingsSelector from '../../components/ServingsSelector.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getDish, getPhoto, getVisibleDishes } from '../../data/catalog';
@@ -135,6 +136,7 @@ if (!('isDraft' in dish)) {
 				</div>
 			)
 		}
+		<RecommendedProducts items={dish.recommended ?? []} class="panel" />
 		{
 			!isDraft && (
 				<section class="propose-video" aria-labelledby="proponer-video-cta">
@@ -358,13 +360,18 @@ if (!('isDraft' in dish)) {
 		min-width: 0;
 	}
 
-	/* Also styles MacrosPanel and CreatorVideos sections, which receive class="panel". */
-	.recipe :global(.panel) {
+	/* Also styles MacrosPanel, CreatorVideos and RecommendedProducts sections, which receive class="panel". */
+	.recipe :global(.panel),
+	.dish > :global(.panel) {
 		min-width: 0;
 		padding: 1.25rem 1rem;
 		border: 1px solid var(--color-border);
 		border-radius: 0.75rem;
 		background: var(--color-surface);
+	}
+
+	.dish > :global(.recommended) {
+		margin-top: 1.25rem;
 	}
 
 	.recipe :global(.videos) {
@@ -550,7 +557,8 @@ if (!('isDraft' in dish)) {
 	}
 
 	@media (min-width: 40rem) {
-		.recipe :global(.panel) {
+		.recipe :global(.panel),
+		.dish > :global(.panel) {
 			padding: 1.5rem;
 		}
 
@@ -582,6 +590,7 @@ if (!('isDraft' in dish)) {
 		.print-btn,
 		.uncheck-btn,
 		.propose-video,
+		.dish > :global(.recommended),
 		.recipe :global(.videos),
 		.meta :global(.step-btn),
 		.meta :global(.reset-btn),

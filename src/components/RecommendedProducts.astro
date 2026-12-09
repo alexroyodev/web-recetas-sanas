@@ -1,0 +1,115 @@
+---
+/**
+ * Optional "Utensilios e ingredientes recomendados" (affiliate links) block for a dish page
+ * (spec 012: RF-6, RNF-1).
+ *
+ * - Renders nothing when `items` is empty.
+ * - Includes a transparent affiliate disclosure and `rel="sponsored noopener noreferrer"`.
+ * - Zero scripts, zero third-party requests, responsive from 375 px.
+ */
+import type { RecommendedItem } from '../lib/recommended';
+
+interface Props {
+	items: RecommendedItem[];
+	class?: string;
+}
+
+const { items, class: className } = Astro.props;
+---
+
+{
+	items.length > 0 && (
+		<section class:list={['recommended', className]} aria-labelledby="recomendados">
+			<h2 id="recomendados">Utensilios e ingredientes recomendados</h2>
+			<p class="affiliate-note">
+				Enlaces de afiliado: si compras desde aquí, apoyas a Peca Sano sin coste extra para ti.
+			</p>
+			<ul class="recommended-list">
+				{items.map((item) => (
+					<li class="recommended-item">
+						<a
+							href={item.url}
+							target="_blank"
+							rel="sponsored noopener noreferrer"
+							class="recommended-link"
+						>
+							{item.name} ↗
+						</a>
+						{item.note && <span class="item-note">{item.note}</span>}
+					</li>
+				))}
+			</ul>
+		</section>
+	)
+}
+
+<style>
+	.recommended {
+		min-width: 0;
+	}
+
+	h2 {
+		margin: 0 0 0.35rem;
+		font-family: var(--font-heading);
+		font-size: 1.5rem;
+		line-height: 1.25;
+	}
+
+	.affiliate-note {
+		margin: 0 0 1rem;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		line-height: 1.45;
+	}
+
+	.recommended-list {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.recommended-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		min-width: 0;
+		padding: 0.75rem 0.9rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.625rem;
+		background: var(--color-bg);
+	}
+
+	.recommended-link {
+		color: var(--color-accent);
+		font-weight: 600;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+
+	.recommended-link:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	.recommended-link:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+
+	.item-note {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+
+	@media (min-width: 40rem) {
+		.recommended-list {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+</style>

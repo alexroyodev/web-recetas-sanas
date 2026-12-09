@@ -278,4 +278,73 @@ describe('validateAdminDishOverride', () => {
     if (result.ok) return;
     expect(result.errors.length).toBeGreaterThanOrEqual(5);
   });
+
+  it('validates, normalizes, and merges recommended items in admin overrides (spec 012, RF-7)', () => {
+    const validated = validateAdminDishOverride(
+      'pollo-teriyaki',
+      {
+        ...VALID_OVERRIDE,
+        recommended: [
+          { name: '  Wok antiadherente  ', url: ' https://amzn.to/wok ', note: '  Calienta rápido  ' },
+          { name: 'Báscula digital', url: 'https://example.com/bascula', note: '   ' },
+        ],
+      },
+      { existingPhoto: 'pollo-teriyaki.jpg', foods: SAMPLE_FOODS },
+    );
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+    expect(validated.data.recommended).toEqual([
+      { name: 'Wok antiadherente', url: 'https://amzn.to/wok', note: 'Calienta rápido' },
+      { name: 'Báscula digital', url: 'https://example.com/bascula' },
+    ]);
+
+    const entries: RawDishEntry[] = [
+      {
+        id: 'pollo-teriyaki',
+        data: {
+          name: 'Pollo antiguo',
+          photo: 'pollo-teriyaki.jpg',
+          recommended: [{ name: 'Viejo', url: 'https://example.com/viejo' }],
+        },
+      },
+    ];
+    const merged = mergeDishOverrides(entries, new Map([['pollo-teriyaki', validated.data]]));
+    expect((merged[0]?.data as Record<string, unknown>).recommended).toEqual(validated.data.recommended);
+
+    // Clearing recommended via empty array replaces YAML recommended.
+    const cleared = validateAdminDishOverride(
+      'pollo-teriyaki',
+      { ...VALID_OVERRIDE, recommended: [] },
+      { existingPhoto: 'pollo-teriyaki.jpg', foods: SAMPLE_FOODS },
+    );
+    expect(cleared.ok).toBe(true);
+    if (!cleared.ok) return;
+    expect(cleared.data.recommended).toEqual([]);
+    const mergedCleared = mergeDishOverrides(entries, new Map([['pollo-teriyaki', cleared.data]]));
+    expect((mergedCleared[0]?.data as Record<string, unknown>).recommended).toEqual([]);
+
+    // Legacy override without recommended preserves YAML recommended.
+    const mergedLegacy = mergeDishOverrides(entries, new Map([['pollo-teriyaki', VALID_OVERRIDE]]));
+    expect((mergedLegacy[0]?.data as Record<string, unknown>).recommended).toEqual([
+      { name: 'Viejo', url: 'https://example.com/viejo' },
+    ]);
+  });
+
+  it('rejects invalid recommended items in admin overrides', () => {
+    const result = validateAdminDishOverride(
+      'pollo-teriyaki',
+      {
+        ...VALID_OVERRIDE,
+        recommended: [
+          { name: '', url: 'http://inseguro.example.com', extra: 1 },
+        ],
+      },
+      { existingPhoto: 'pollo-teriyaki.jpg', foods: SAMPLE_FOODS },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.some((e) => e.includes('recomendado 1: nombre'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('recomendado 1: dirección'))).toBe(true);
+    expect(result.errors.some((e) => e.includes('clave desconocida "extra"'))).toBe(true);
+  });
 });

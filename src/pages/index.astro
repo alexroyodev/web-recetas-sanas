@@ -6,6 +6,7 @@
  */
 import CatalogFilters from '../components/CatalogFilters.astro';
 import DishCard from '../components/DishCard.astro';
+import NewsletterBox from '../components/NewsletterBox.astro';
 import Layout from '../layouts/Layout.astro';
 import { getVisibleDishes, loadSite } from '../data/catalog';
 import { serializeExact } from '../lib/exact';
@@ -73,6 +74,7 @@ const selectableIngredients = collectSelectableIngredients(dishes, site.foods);
 			</>
 		)
 	}
+	<NewsletterBox />
 </Layout>
 
 <style>

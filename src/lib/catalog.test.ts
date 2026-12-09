@@ -1272,3 +1272,83 @@ describe('ingredientFoodIds in the catalog (spec 006, RF-10, RF-11)', () => {
     expect(byId['borrador-vacio']).toEqual([]);
   });
 });
+
+describe('recommended products in the catalog (spec 012, RF-5)', () => {
+  it('gives every published dish without recommended (absent, null or []) an empty list', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('a', 'Plato A'),
+        validEntry('b', 'Plato B', { recommended: null }),
+        validEntry('c', 'Plato C', { recommended: [] }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published.map((dish) => dish.recommended)).toEqual([[], [], []]);
+  });
+
+  it('keeps valid recommended items trimmed and in written order', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('pollo', 'Pollo', {
+          recommended: [
+            { name: '  Wok de acero  ', url: ' https://amzn.to/wok ', note: '  Ideal a fuego alto  ' },
+            { name: 'Báscula', url: 'https://example.com/bascula', note: '   ' },
+          ],
+        }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.errors).toEqual([]);
+    expect(catalog.published[0]!.recommended).toEqual([
+      { name: 'Wok de acero', url: 'https://amzn.to/wok', note: 'Ideal a fuego alto' },
+      { name: 'Báscula', url: 'https://example.com/bascula' },
+    ]);
+  });
+
+  it('formats recommended field errors with Spanish labels (recomendados, recomendado N: campo)', () => {
+    const catalog = validateCatalog(
+      [
+        validEntry('pollo', 'Pollo', {
+          recommended: [
+            { name: '', url: 'http://inseguro.example.com', precio: 10 },
+          ],
+        }),
+        validEntry('pasta', 'Pasta', { recommended: 'sarten' }),
+      ],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(catalog.published).toEqual([]);
+    const lines = formatValidationErrors(catalog.errors).split('\n').slice(1);
+    expect(lines).toEqual([
+      '- Plato "Pollo" (pollo): recomendado 1: nombre [recommended.0.name] — es obligatorio y no puede estar vacío',
+      '- Plato "Pollo" (pollo): recomendado 1: dirección [recommended.0.url] — debe empezar por https://',
+      '- Plato "Pollo" (pollo): recomendado 1: precio [recommended.0.precio] — clave desconocida "precio"',
+      '- Plato "Pasta" (pasta): recomendados [recommended] — debe ser una lista de recomendados',
+    ]);
+  });
+
+  it('handles recommended permissively on drafts and strictly once published', () => {
+    const mixed = [
+      { name: 'Invalido', url: 'http://example.com' },
+      { name: 'Wok', url: 'https://amzn.to/wok', extra: 'ignorado' },
+    ];
+    const draft = draftEntry('borrador', validDishData({ recommended: mixed }));
+    const draftCatalog = validateCatalog([draft], NO_PHOTOS, foodIndex);
+    expect(draftCatalog.errors).toEqual([]);
+    expect(draftCatalog.drafts[0]!.recommended).toEqual([{ name: 'Wok', url: 'https://amzn.to/wok' }]);
+    expect(toDraftView(draft, NO_PHOTOS).recommended).toEqual([{ name: 'Wok', url: 'https://amzn.to/wok' }]);
+    expect(toDraftView(draftEntry('x', { recommended: 'mal' }), NO_PHOTOS)).toEqual({ id: 'x', isDraft: true });
+
+    const publishedCatalog = validateCatalog(
+      [entry('borrador', validDishData({ recommended: mixed, draft: false }))],
+      NO_PHOTOS,
+      foodIndex,
+    );
+    expect(publishedCatalog.published).toEqual([]);
+    expect(errorKeys(publishedCatalog.errors)).toEqual(['borrador recommended.0.url', 'borrador recommended.1.extra']);
+  });
+});

@@ -23,6 +23,11 @@ import {
 	MIN_SERVINGS,
 	type Dish,
 } from '../../../lib/dish-schema';
+import {
+	MAX_RECOMMENDED,
+	MAX_RECOMMENDED_NAME,
+	MAX_RECOMMENDED_NOTE,
+} from '../../../lib/recommended';
 import { DISH_TAG_LABELS, DISH_TAGS } from '../../../lib/tags';
 import { watchUrl } from '../../../lib/video-url';
 import { MAX_VIDEOS } from '../../../lib/videos';
@@ -82,6 +87,12 @@ type FormVideoRow = {
 	profile: string;
 };
 
+type FormRecommendedRow = {
+	name: string;
+	url: string;
+	note: string;
+};
+
 type EditorFormState = {
 	name: string;
 	description: string;
@@ -93,6 +104,7 @@ type EditorFormState = {
 	ingredients: FormIngredientRow[];
 	stepsText: string;
 	videos: FormVideoRow[];
+	recommended: FormRecommendedRow[];
 	publishNow: boolean;
 };
 
@@ -103,6 +115,7 @@ function asFormString(value: FormDataEntryValue | undefined): string {
 function buildInitialFormState(currentDish: Dish): EditorFormState {
 	if (existingOverride) {
 		const videosSource = existingVideoOverride ?? existingOverride.videos;
+		const recommendedSource = existingOverride.recommended ?? currentDish.recommended;
 		return {
 			name: existingOverride.name,
 			description: existingOverride.description,
@@ -123,6 +136,11 @@ function buildInitialFormState(currentDish: Dish): EditorFormState {
 				url: v.url,
 				creator: v.creator,
 				profile: v.profile ?? '',
+			})),
+			recommended: recommendedSource.map((item) => ({
+				name: item.name,
+				url: item.url,
+				note: item.note ?? '',
 			})),
 			publishNow: true,
 		};
@@ -156,6 +174,11 @@ function buildInitialFormState(currentDish: Dish): EditorFormState {
 			url: v.url,
 			creator: v.creator,
 			profile: v.profile ?? '',
+		})),
+		recommended: currentDish.recommended.map((item) => ({
+			name: item.name,
+			url: item.url,
+			note: item.note ?? '',
 		})),
 		publishNow: true,
 	};
@@ -301,6 +324,39 @@ if (Astro.request.method === 'POST') {
 			rawVideos.push(videoObj);
 		}
 
+		const recNames = formData.getAll('rec_name').map(asFormString);
+		const recUrls = formData.getAll('rec_url').map(asFormString);
+		const recNotes = formData.getAll('rec_note').map(asFormString);
+		const recCount = Math.max(recNames.length, recUrls.length, recNotes.length);
+
+		const submittedRecommended: FormRecommendedRow[] = [];
+		const rawRecommended: Record<string, unknown>[] = [];
+
+		for (let i = 0; i < recCount; i++) {
+			const rowName = recNames[i] ?? '';
+			const rowUrl = recUrls[i] ?? '';
+			const rowNote = recNotes[i] ?? '';
+
+			if (rowName.trim() === '' && rowUrl.trim() === '' && rowNote.trim() === '') {
+				continue;
+			}
+
+			submittedRecommended.push({
+				name: rowName,
+				url: rowUrl,
+				note: rowNote,
+			});
+
+			const recObj: Record<string, unknown> = {
+				name: rowName,
+				url: rowUrl,
+			};
+			if (rowNote.trim() !== '') {
+				recObj.note = rowNote;
+			}
+			rawRecommended.push(recObj);
+		}
+
 		const steps = stepsText
 			.split(/\r?\n/)
 			.map((line) => line.trim())
@@ -316,6 +372,7 @@ if (Astro.request.method === 'POST') {
 			ingredients: rawIngredients,
 			steps,
 			videos: rawVideos,
+			recommended: rawRecommended,
 		};
 		if (inspiredBy.trim() !== '') {
 			rawOverride.inspiredBy = inspiredBy;
@@ -332,6 +389,7 @@ if (Astro.request.method === 'POST') {
 			ingredients: submittedIngredients,
 			stepsText,
 			videos: submittedVideos,
+			recommended: submittedRecommended,
 			publishNow,
 		};
 
@@ -836,6 +894,101 @@ const editorHeadingName = formState.name.trim() || dish.name;
 				</div>
 			</section>
 
+			<!-- Sección 5: Utensilios e ingredientes recomendados -->
+			<section class="editor-section" aria-labelledby="sec-recommended">
+				<div class="section-header">
+					<div>
+						<h2 id="sec-recommended" class="section-title">
+							5. Utensilios e ingredientes recomendados{' '}
+							<span class="field-hint">(afiliados, máx. {MAX_RECOMMENDED})</span>
+						</h2>
+						<p class="section-help">
+							Enlaces externos opcionales (<code>https://</code>) que se mostrarán en la ficha del
+							plato con aviso de enlaces de afiliado.
+						</p>
+					</div>
+				</div>
+
+				<div id="recommended-list" class="repeatable-list">
+					{
+						formState.recommended.map((item, idx) => (
+							<div class="recommended-row" data-recommended-row>
+								<div class="recommended-row-header">
+									<span class="recommended-row-title" data-recommended-label>
+										Recomendado {idx + 1}
+									</span>
+									<button
+										type="button"
+										class="btn btn--danger-subtle"
+										data-remove-recommended
+										aria-label="Quitar recomendado"
+									>
+										Quitar
+									</button>
+								</div>
+
+								<div class="recommended-row-grid">
+									<div class="field-group">
+										<label class="field-label" for={`rec-name-${idx}`}>
+											Nombre
+										</label>
+										<input
+											id={`rec-name-${idx}`}
+											name="rec_name"
+											type="text"
+											maxlength={MAX_RECOMMENDED_NAME}
+											class="field-input"
+											value={item.name}
+											placeholder="Ej. Freidora de aire 5,5 L"
+										/>
+									</div>
+
+									<div class="field-group">
+										<label class="field-label" for={`rec-url-${idx}`}>
+											URL https://
+										</label>
+										<input
+											id={`rec-url-${idx}`}
+											name="rec_url"
+											type="url"
+											class="field-input"
+											value={item.url}
+											placeholder="https://..."
+										/>
+									</div>
+
+									<div class="field-group">
+										<label class="field-label" for={`rec-note-${idx}`}>
+											Nota <span class="field-hint">(opcional)</span>
+										</label>
+										<input
+											id={`rec-note-${idx}`}
+											name="rec_note"
+											type="text"
+											maxlength={MAX_RECOMMENDED_NOTE}
+											class="field-input"
+											value={item.note}
+											placeholder="Ej. Ideal para hornear sin aceite"
+										/>
+									</div>
+								</div>
+							</div>
+						))
+					}
+				</div>
+
+				<div class="section-actions">
+					<button
+						type="button"
+						class="btn btn--secondary"
+						id="add-recommended-btn"
+						disabled={formState.recommended.length >= MAX_RECOMMENDED}
+					>
+						+ Añadir recomendado
+					</button>
+				</div>
+			</section>
+
 			<!-- Footer actions -->
 			<div class="editor-footer">
 				<label class="publish-checkbox">
@@ -1023,10 +1176,62 @@ const editorHeadingName = formState.name.trim() || dish.name;
 				</div>
 			</div>
 		</template>
+
+		<template id="recommended-row-template">
+			<div class="recommended-row" data-recommended-row>
+				<div class="recommended-row-header">
+					<span class="recommended-row-title" data-recommended-label>Recomendado</span>
+					<button
+						type="button"
+						class="btn btn--danger-subtle"
+						data-remove-recommended
+						aria-label="Quitar recomendado"
+					>
+						Quitar
+					</button>
+				</div>
+
+				<div class="recommended-row-grid">
+					<div class="field-group">
+						<label class="field-label">Nombre</label>
+						<input
+							name="rec_name"
+							type="text"
+							maxlength={MAX_RECOMMENDED_NAME}
+							class="field-input"
+							placeholder="Ej. Freidora de aire 5,5 L"
+						/>
+					</div>
+
+					<div class="field-group">
+						<label class="field-label">URL https://</label>
+						<input
+							name="rec_url"
+							type="url"
+							class="field-input"
+							placeholder="https://..."
+						/>
+					</div>
+
+					<div class="field-group">
+						<label class="field-label">
+							Nota <span class="field-hint">(opcional)</span>
+						</label>
+						<input
+							name="rec_note"
+							type="text"
+							maxlength={MAX_RECOMMENDED_NOTE}
+							class="field-input"
+							placeholder="Ej. Ideal para hornear sin aceite"
+						/>
+					</div>
+				</div>
+			</div>
+		</template>
 	</section>
 </Layout>
 
-<script define:vars={{ MAX_VIDEOS }}>
+<script define:vars={{ MAX_VIDEOS, MAX_RECOMMENDED }}>
 	(() => {
 		const form = document.getElementById('dish-editor-form');
 		const ingredientsList = document.getElementById('ingredients-list');
@@ -1036,6 +1241,10 @@ const editorHeadingName = formState.name.trim() || dish.name;
 		const videosList = document.getElementById('videos-list');
 		const videoTemplate = document.getElementById('video-row-template');
 		const addVideoBtn = document.getElementById('add-video-btn');
+
+		const recommendedList = document.getElementById('recommended-list');
+		const recommendedTemplate = document.getElementById('recommended-row-template');
+		const addRecommendedBtn = document.getElementById('add-recommended-btn');
 		const resetForm = document.getElementById('reset-dish-form');
 
 		function syncIngredientRow(row) {
@@ -1149,6 +1358,55 @@ const editorHeadingName = formState.name.trim() || dish.name;
 					syncVideoControls();
 					const urlInput = newRow.querySelector('input[name="vid_url"]');
 					if (urlInput instanceof HTMLElement) urlInput.focus();
+				}
+			});
+		}
+
+		function syncRecommendedControls() {
+			if (!recommendedList) return;
+			const rows = [...recommendedList.querySelectorAll('[data-recommended-row]')];
+			rows.forEach((row, index) => {
+				const label = row.querySelector('[data-recommended-label]');
+				if (label) label.textContent = `Recomendado ${index + 1}`;
+			});
+			if (addRecommendedBtn instanceof HTMLButtonElement) {
+				addRecommendedBtn.disabled = rows.length >= MAX_RECOMMENDED;
+			}
+		}
+
+		function initRecommendedRow(row) {
+			const removeBtn = row.querySelector('[data-remove-recommended]');
+			if (removeBtn) {
+				removeBtn.addEventListener('click', () => {
+					row.remove();
+					syncRecommendedControls();
+				});
+			}
+		}
+
+		if (recommendedList) {
+			for (const row of recommendedList.querySelectorAll('[data-recommended-row]')) {
+				initRecommendedRow(row);
+			}
+			syncRecommendedControls();
+		}
+
+		if (
+			addRecommendedBtn &&
+			recommendedList &&
+			recommendedTemplate instanceof HTMLTemplateElement
+		) {
+			addRecommendedBtn.addEventListener('click', () => {
+				const currentCount = recommendedList.querySelectorAll('[data-recommended-row]').length;
+				if (currentCount >= MAX_RECOMMENDED) return;
+				const fragment = recommendedTemplate.content.cloneNode(true);
+				recommendedList.appendChild(fragment);
+				const newRow = recommendedList.lastElementChild;
+				if (newRow) {
+					initRecommendedRow(newRow);
+					syncRecommendedControls();
+					const nameInput = newRow.querySelector('input[name="rec_name"]');
+					if (nameInput instanceof HTMLElement) nameInput.focus();
 				}
 			});
 		}
@@ -1452,7 +1710,8 @@ const editorHeadingName = formState.name.trim() || dish.name;
 	}
 
 	.ingredient-row,
-	.video-row {
+	.video-row,
+	.recommended-row {
 		padding: 0.9rem;
 		border: 1px solid var(--color-border);
 		border-radius: 0.65rem;
@@ -1475,7 +1734,8 @@ const editorHeadingName = formState.name.trim() || dish.name;
 		justify-content: flex-end;
 	}
 
-	.video-row-header {
+	.video-row-header,
+	.recommended-row-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -1485,7 +1745,8 @@ const editorHeadingName = formState.name.trim() || dish.name;
 		border-bottom: 1px solid var(--color-border);
 	}
 
-	.video-row-title {
+	.video-row-title,
+	.recommended-row-title {
 		font-size: 0.875rem;
 		font-weight: 700;
 		color: var(--color-ink);
@@ -1497,7 +1758,8 @@ const editorHeadingName = formState.name.trim() || dish.name;
 		gap: 0.4rem;
 	}
 
-	.video-row-grid {
+	.video-row-grid,
+	.recommended-row-grid {
 		display: grid;
 		gap: 0.75rem;
 	}
@@ -1670,8 +1932,9 @@ const editorHeadingName = formState.name.trim() || dish.name;
 			grid-column: 4 / 5;
 		}
 
-		.video-row-grid {
-			grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr);
+		.video-row-grid,
+		.recommended-row-grid {
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.1fr);
 		}
 	}
 </style>

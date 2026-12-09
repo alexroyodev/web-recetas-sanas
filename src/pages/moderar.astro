@@ -18,6 +18,7 @@ import {
 } from '../data/catalog';
 import { getSubmissionsStore, triggerDeployHook } from '../data/submissions-store';
 import Layout from '../layouts/Layout.astro';
+import { formatSubscribersCsv } from '../lib/newsletter';
 import { formatRecipeDraftYaml } from '../lib/recipe-submissions';
 import { applyVideoApproval, type StoredDishVideo } from '../lib/submissions';
 import { DISH_TAG_LABELS } from '../lib/tags';
@@ -34,10 +35,10 @@ if (authError) {
 	return authError;
 }
 
-type AdminTab = 'videos' | 'recipes' | 'dishes';
+type AdminTab = 'videos' | 'recipes' | 'dishes' | 'subscribers';
 
 function parseAdminTab(raw: unknown): AdminTab {
-	if (raw === 'recipes' || raw === 'dishes' || raw === 'videos') {
+	if (raw === 'recipes' || raw === 'dishes' || raw === 'videos' || raw === 'subscribers') {
 		return raw;
 	}
 	return 'videos';
@@ -57,6 +58,18 @@ function redirectToQueue(params: Record<string, string>): Response {
 const store = getSubmissionsStore();
 if (store === null) {
 	return new Response(null, { status: 503, headers: PRIVATE_HEADERS });
+}
+
+if (Astro.request.method === 'GET' && Astro.url.searchParams.get('export') === 'csv') {
+	const subscribersForExport = await store.listNewsletterSubscribers();
+	return new Response(formatSubscribersCsv(subscribersForExport), {
+		status: 200,
+		headers: {
+			...PRIVATE_HEADERS,
+			'Content-Type': 'text/csv; charset=utf-8',
+			'Content-Disposition': 'attachment; filename="peca-sano-suscriptores.csv"',
+		},
+	});
 }
 
 if (Astro.request.method === 'POST') {
@@ -87,7 +100,7 @@ if (Astro.request.method === 'POST') {
 	const isDeployAction = action === 'trigger_deploy';
 
 	const tab: AdminTab =
-		rawTab === 'videos' || rawTab === 'recipes' || rawTab === 'dishes'
+		rawTab === 'videos' || rawTab === 'recipes' || rawTab === 'dishes' || rawTab === 'subscribers'
 			? rawTab
 			: isRecipeAction
 				? 'recipes'
@@ -267,6 +280,7 @@ const [
 	publishedDishes,
 	dishOverrides,
 	videoOverrides,
+	subscribers,
 ] = await Promise.all([
 	store.listPendingSubmissions(),
 	store.listPendingRecipeSubmissions(),
@@ -274,6 +288,7 @@ const [
 	getPublishedDishes(),
 	store.getDishOverrides(),
 	store.getDishVideoOverrides(),
+	store.listNewsletterSubscribers(),
 ]);
 
 const dateTimeFormatter = new Intl.DateTimeFormat('es-ES', {
@@ -398,6 +413,14 @@ const managedDishes = publishedDishes.map((dish) => {
 			>
 				<span>Gestionar recetas</span>
 				<span class="tab-badge">{publishedDishes.length}</span>
+			</a>
+			<a
+				href="/moderar?tab=subscribers"
+				class:list={['admin-tab', activeTab === 'subscribers' && 'admin-tab--active']}
+				aria-current={activeTab === 'subscribers' ? 'page' : undefined}
+			>
+				<span>Suscriptores</span>
+				<span class="tab-badge">{subscribers.length}</span>
 			</a>
 		</nav>
 
@@ -830,6 +853,57 @@ const managedDishes = publishedDishes.map((dish) => {
 								</li>
 							))}
 						</ul>
+					)}
+				</section>
+			)
+		}
+
+		{
+			activeTab === 'subscribers' && (
+				<section class="subscribers-section" aria-labelledby="suscriptores-newsletter">
+					<div class="subscribers-header">
+						<h2 id="suscriptores-newsletter" class="section-heading">
+							Suscriptores ({subscribers.length})
+						</h2>
+						<a
+							class="btn btn--approve export-btn"
+							href="/moderar?tab=subscribers&export=csv"
+						>
+							Exportar CSV
+						</a>
+					</div>
+
+					{subscribers.length === 0 ? (
+						<div class="empty-state" role="status">
+							<p class="empty-state-title">Todavía no hay suscriptores.</p>
+							<p class="empty-state-hint">
+								Cuando alguien se suscriba a la newsletter desde la portada, aparecerá aquí con su
+								fecha de consentimiento.
+							</p>
+						</div>
+					) : (
+						<div class="subscribers-table-wrap">
+							<table class="subscribers-table">
+								<thead>
+									<tr>
+										<th scope="col">Correo electrónico</th>
+										<th scope="col">Fecha de consentimiento</th>
+									</tr>
+								</thead>
+								<tbody>
+									{subscribers.map((subscriber) => (
+										<tr>
+											<td class="break-text">{subscriber.email}</td>
+											<td>
+												<time datetime={subscriber.consentedAt}>
+													{formatDateTime(subscriber.consentedAt)}
+												</time>
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
 					)}
 				</section>
 			)
@@ -1392,6 +1466,57 @@ const managedDishes = publishedDishes.map((dish) => {
 
 	.dish-edit-btn {
 		width: 100%;
+	}
+
+	.subscribers-header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+		margin-bottom: 1rem;
+	}
+
+	.subscribers-header .section-heading {
+		margin: 0;
+	}
+
+	.export-btn {
+		white-space: nowrap;
+	}
+
+	.subscribers-table-wrap {
+		overflow-x: auto;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+	}
+
+	.subscribers-table {
+		width: 100%;
+		border-collapse: collapse;
+		text-align: left;
+		font-size: 0.9375rem;
+	}
+
+	.subscribers-table th,
+	.subscribers-table td {
+		padding: 0.85rem 1rem;
+		border-bottom: 1px solid var(--color-border);
+		vertical-align: top;
+	}
+
+	.subscribers-table thead th {
+		background: var(--color-bg);
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		text-transform: uppercase;
+	}
+
+	.subscribers-table tbody tr:last-child td {
+		border-bottom: 0;
 	}
 
 	.sr-only {

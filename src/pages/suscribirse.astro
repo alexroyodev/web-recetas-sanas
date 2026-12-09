@@ -1,0 +1,351 @@
+---
+/**
+ * On-demand endpoint & no-JS fallback page for newsletter subscriptions
+ * (spec 012: RF-1, RF-2, RNF-1).
+ *
+ * - GET redirects 302 to `/`.
+ * - POST accepts `FormData` (`application/x-www-form-urlencoded` / `multipart/form-data`)
+ *   or `application/json`. Responds with JSON when `Accept` includes `application/json`,
+ *   or a full HTML page otherwise so the form works 100 % without JS.
+ * - Never leaks whether an email was already subscribed and never echoes the email in JSON.
+ */
+import NewsletterBox from '../components/NewsletterBox.astro';
+import { getSubmissionsStore, hashClientIp } from '../data/submissions-store';
+import Layout from '../layouts/Layout.astro';
+import { validateNewsletterInput, type NewsletterError } from '../lib/newsletter';
+import { DEFAULT_RATE_LIMIT, evaluateRateLimit, isHoneypotTriggered } from '../lib/submissions';
+
+export const prerender = false;
+
+const SECURITY_HEADERS: Record<string, string> = {
+	'Cache-Control': 'no-store',
+	'X-Robots-Tag': 'noindex, nofollow',
+};
+
+for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+	Astro.response.headers.set(key, value);
+}
+
+const SUCCESS_MESSAGE = '¡Gracias! Te hemos apuntado a la lista de Peca Sano.';
+const UNAVAILABLE_MESSAGE =
+	'El servicio de suscripción no está disponible temporalmente. Inténtalo de nuevo más tarde.';
+const RATE_LIMIT_MESSAGE =
+	'Has realizado demasiados envíos seguidos. Espera unos minutos antes de volver a intentarlo.';
+
+function jsonResponse(
+	body: Record<string, unknown>,
+	status: number,
+	extraHeaders?: Record<string, string>,
+): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: {
+			...SECURITY_HEADERS,
+			'Content-Type': 'application/json; charset=utf-8',
+			...extraHeaders,
+		},
+	});
+}
+
+function getClientIp(request: Request): string {
+	const forwarded = request.headers.get('x-forwarded-for');
+	if (forwarded) {
+		const first = forwarded.split(',')[0]?.trim();
+		if (first) return first;
+	}
+	const realIp = request.headers.get('x-real-ip')?.trim();
+	if (realIp) return realIp;
+	try {
+		return Astro.clientAddress?.trim() || 'unknown';
+	} catch {
+		return 'unknown';
+	}
+}
+
+function asString(value: unknown): string {
+	return typeof value === 'string' ? value : '';
+}
+
+function parseFormBoolean(value: FormDataEntryValue | null): boolean {
+	if (typeof value !== 'string') return false;
+	const normalized = value.trim().toLowerCase();
+	return normalized === '1' || normalized === 'true' || normalized === 'on' || normalized === 'yes';
+}
+
+type ParsedNewsletterBody = {
+	payload: { email: unknown; consent: unknown };
+	website: unknown;
+	preserved: { email: string; consent: boolean };
+};
+
+async function parseRequestBody(request: Request): Promise<ParsedNewsletterBody | null> {
+	const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
+	if (contentType.includes('application/json')) {
+		let body: unknown;
+		try {
+			body = await request.json();
+		} catch {
+			return null;
+		}
+		if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+			return null;
+		}
+		const obj = body as Record<string, unknown>;
+		return {
+			payload: {
+				email: obj.email,
+				consent: obj.consent,
+			},
+			website: obj.website,
+			preserved: {
+				email: asString(obj.email),
+				consent: obj.consent === true,
+			},
+		};
+	}
+
+	let formData: FormData;
+	try {
+		formData = await request.formData();
+	} catch {
+		return null;
+	}
+
+	const email = asString(formData.get('email'));
+	const consent = parseFormBoolean(formData.get('consent'));
+	const website = formData.get('website');
+
+	return {
+		payload: { email, consent },
+		website,
+		preserved: { email, consent },
+	};
+}
+
+if (Astro.request.method === 'GET') {
+	return new Response(null, {
+		status: 302,
+		headers: {
+			...SECURITY_HEADERS,
+			Location: '/',
+		},
+	});
+}
+
+if (Astro.request.method !== 'POST') {
+	return new Response('Método no permitido.', {
+		status: 405,
+		headers: {
+			...SECURITY_HEADERS,
+			Allow: 'GET, POST',
+			'Content-Type': 'text/plain; charset=utf-8',
+		},
+	});
+}
+
+let viewMode: 'form' | 'success' = 'form';
+let preservedEmail = '';
+let preservedConsent = false;
+let formErrors: NewsletterError[] = [];
+let generalError: string | undefined;
+
+const wantsJson = Astro.request.headers.get('accept')?.includes('application/json') ?? false;
+const parsed = await parseRequestBody(Astro.request);
+
+if (!parsed) {
+	const message = 'No se han podido leer los datos del envío.';
+	if (wantsJson) {
+		return jsonResponse({ ok: false, message }, 400);
+	}
+	Astro.response.status = 400;
+	generalError = message;
+} else {
+	preservedEmail = parsed.preserved.email;
+	preservedConsent = parsed.preserved.consent;
+
+	// Anti-bot honeypot: silently return generic 201 without saving anything (RF-2).
+	if (isHoneypotTriggered(parsed.website)) {
+		if (wantsJson) {
+			return jsonResponse({ ok: true, message: SUCCESS_MESSAGE }, 201);
+		}
+		Astro.response.status = 201;
+		viewMode = 'success';
+	} else {
+		const store = getSubmissionsStore();
+		if (store === null) {
+			if (wantsJson) {
+				return jsonResponse({ ok: false, message: UNAVAILABLE_MESSAGE }, 503);
+			}
+			Astro.response.status = 503;
+			generalError = UNAVAILABLE_MESSAGE;
+		} else {
+			let ipHash: string | null = null;
+			try {
+				ipHash = hashClientIp(getClientIp(Astro.request));
+			} catch {
+				ipHash = null;
+			}
+
+			if (ipHash === null) {
+				if (wantsJson) {
+					return jsonResponse({ ok: false, message: UNAVAILABLE_MESSAGE }, 503);
+				}
+				Astro.response.status = 503;
+				generalError = UNAVAILABLE_MESSAGE;
+			} else {
+				const now = new Date();
+				const nowIso = now.toISOString();
+				const sinceIso = new Date(now.getTime() - DEFAULT_RATE_LIMIT.windowMs).toISOString();
+				const recentTimestamps = await store.listRecentRateLimitTimestamps(ipHash, sinceIso);
+				const rateLimit = evaluateRateLimit(recentTimestamps, now, DEFAULT_RATE_LIMIT);
+
+				if (!rateLimit.allowed) {
+					const retryAfterSeconds = String(Math.max(1, Math.ceil(rateLimit.retryAfterMs / 1000)));
+					if (wantsJson) {
+						return jsonResponse(
+							{ ok: false, message: RATE_LIMIT_MESSAGE },
+							429,
+							{ 'Retry-After': retryAfterSeconds },
+						);
+					}
+					Astro.response.status = 429;
+					Astro.response.headers.set('Retry-After', retryAfterSeconds);
+					generalError = RATE_LIMIT_MESSAGE;
+				} else {
+					const validation = validateNewsletterInput(parsed.payload);
+					if (!validation.ok) {
+						if (wantsJson) {
+							return jsonResponse({ ok: false, errors: validation.errors }, 400);
+						}
+						Astro.response.status = 400;
+						formErrors = validation.errors;
+					} else {
+						const validated = validation.value;
+						await store.recordRateLimitHit(ipHash, nowIso);
+						await store.subscribeNewsletter({
+							email: validated.email,
+							emailNormalized: validated.emailNormalized,
+							consentedAt: nowIso,
+							createdAt: nowIso,
+						});
+
+						// Same generic confirmation for both 'created' and 'already_subscribed' (RF-2).
+						if (wantsJson) {
+							return jsonResponse({ ok: true, message: SUCCESS_MESSAGE }, 201);
+						}
+						Astro.response.status = 201;
+						viewMode = 'success';
+					}
+				}
+			}
+		}
+	}
+}
+---
+
+<Layout title="Suscripción a la newsletter" noindex={true}>
+	<div class="newsletter-page">
+		<p class="back">
+			<a href="/">← Volver al catálogo</a>
+		</p>
+
+		{
+			viewMode === 'success' ? (
+				<section class="status-card status-card--success" role="status" aria-live="polite">
+					<h1>Suscripción confirmada</h1>
+					<p>{SUCCESS_MESSAGE}</p>
+					<p class="status-actions">
+						<a class="action-link" href="/">
+							Volver al catálogo de platos
+						</a>
+					</p>
+				</section>
+			) : (
+				<NewsletterBox
+					email={preservedEmail}
+					consent={preservedConsent}
+					errors={formErrors}
+					generalError={generalError}
+				/>
+			)
+		}
+	</div>
+</Layout>
+
+<style>
+	.newsletter-page {
+		max-width: 44rem;
+		margin-inline: auto;
+	}
+
+	.back {
+		margin: 0 0 1rem;
+		font-size: 0.9375rem;
+	}
+
+	.back a {
+		text-decoration: none;
+	}
+
+	.back a:hover {
+		text-decoration: underline;
+	}
+
+	.back a:focus-visible,
+	.action-link:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.back a:focus-visible {
+		border-radius: 0.25rem;
+	}
+
+	.status-card {
+		padding: 1.5rem 1.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+	}
+
+	.status-card--success {
+		border-color: #a9cbb4;
+		background: #edf6f0;
+		color: #1f4b2f;
+	}
+
+	.status-card h1 {
+		margin: 0 0 0.625rem;
+		font-family: var(--font-heading);
+		font-size: 1.625rem;
+		line-height: 1.2;
+	}
+
+	.status-card p {
+		margin: 0 0 1rem;
+	}
+
+	.status-actions {
+		margin-bottom: 0;
+	}
+
+	.action-link {
+		display: inline-block;
+		padding: 0.55rem 1.2rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.action-link:hover {
+		background: #245536;
+		border-color: #245536;
+	}
+
+	.newsletter-page :global(.newsletter-box) {
+		margin-top: 0;
+	}
+</style>

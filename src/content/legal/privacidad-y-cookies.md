@@ -55,6 +55,10 @@ En la ficha de cada plato publicado hay un formulario para proponer un vídeo de
 
 El mismo almacenamiento exclusivo en servidor en Supabase, el control anti-spam mediante huella criptográfica (*hash*) temporal de la IP, la casilla opcional de comunicaciones futuras (siempre desmarcada por defecto) y los mismos plazos de conservación (**90 días** tras la moderación si no marcas la casilla de comunicaciones, o hasta que retires tu consentimiento o solicites el borrado) se aplican cuando propones una receta nueva desde `/proponer-receta`. En ese formulario se recogen los datos del plato (nombre, descripción breve opcional, temáticas, raciones, tiempo, dificultad, ingredientes y pasos), el nombre del autor/creador, un enlace opcional al vídeo o a su perfil, tu correo electrónico de contacto y tu elección opcional sobre comunicaciones futuras. Tu correo electrónico y tu casilla de consentimiento nunca se publican en la web.
 
+**Suscripción a la newsletter (`/` y `/suscribirse`):**
+
+Si te suscribes a la newsletter desde la portada (`/`), el servidor guarda únicamente tu correo electrónico y la fecha y hora de tu consentimiento en Supabase (tabla `newsletter_subscribers`, accesible solo desde el servidor), aplicando el mismo control anti-spam mediante huella criptográfica (*hash*) temporal de la IP. Al cargar la portada no se hace ninguna petición a Supabase ni se crean cookies. Tu correo nunca se publica en la web y se conserva únicamente hasta que retires tu consentimiento o solicites su borrado.
+
 **Proveedor de almacenamiento:**
 
 Los envíos se guardan en Supabase, que solo se consulta y escribe desde el servidor de esta web. Política de privacidad: [Política de privacidad de Supabase](https://supabase.com/privacy) (solo disponible en inglés).

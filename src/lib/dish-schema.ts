@@ -8,6 +8,7 @@
  */
 import { z } from 'astro/zod';
 import type { NutritionView } from './nutrition';
+import type { RecommendedItem } from './recommended';
 import type { DishTag } from './tags';
 import type { Video } from './videos';
 import { normalizeText } from './text';
@@ -298,6 +299,7 @@ export const DISH_KEYS = [
   'steps',
   'videos',
   'tags',
+  'recommended',
   'draft',
 ] as const;
 
@@ -354,5 +356,6 @@ export type Dish = z.output<typeof publishedDishSchema> & {
   nutrition: NutritionView;
   videos: Video[];
   tags: DishTag[];
+  recommended: RecommendedItem[];
   ingredientFoodIds: string[];
 };

@@ -1,0 +1,513 @@
+---
+/**
+ * Discreet Bistró Moderno newsletter subscription card for the bottom of `/`
+ * and server-rendered fallback on `/suscribirse` (spec 012: RF-1, RF-2, RNF-1).
+ *
+ * Works 100 % without JavaScript via native form POST to `/suscribirse`, and
+ * enhances progressively with `fetch` + `Accept: application/json` without
+ * cookies, web storage, or third-party requests.
+ */
+import type { NewsletterError, NewsletterField } from '../lib/newsletter';
+
+interface Props {
+	email?: string;
+	consent?: boolean;
+	errors?: NewsletterError[];
+	generalError?: string;
+	successMessage?: string;
+}
+
+const {
+	email = '',
+	consent = false,
+	errors = [],
+	generalError,
+	successMessage,
+} = Astro.props;
+
+const errorsByField = new Map<NewsletterField, string[]>();
+for (const err of errors) {
+	const existing = errorsByField.get(err.field);
+	if (existing) {
+		existing.push(err.message);
+	} else {
+		errorsByField.set(err.field, [err.message]);
+	}
+}
+
+const emailError = errorsByField.get('email')?.join(' ');
+const consentError = errorsByField.get('consent')?.join(' ');
+
+const summaryItems: string[] = [];
+if (generalError) summaryItems.push(generalError);
+for (const err of errors) {
+	if (!summaryItems.includes(err.message)) {
+		summaryItems.push(err.message);
+	}
+}
+const hasErrors = summaryItems.length > 0;
+---
+
+<section class="newsletter-box" aria-labelledby="newsletter-title">
+	<div class="newsletter-copy">
+		<h2 id="newsletter-title">Recibe las nuevas recetas de Peca Sano</h2>
+		<p class="newsletter-lead">
+			Un correo ocasional con recetas nuevas y trucos medidos al gramo. Cero spam y baja en cualquier momento.
+		</p>
+	</div>
+
+	<form class="newsletter-form" method="post" action="/suscribirse" novalidate data-newsletter-form>
+		<div class="honeypot" aria-hidden="true">
+			<label>
+				Web
+				<input type="text" name="website" tabindex="-1" autocomplete="off" />
+			</label>
+		</div>
+
+		<div
+			class="feedback feedback--error"
+			role="alert"
+			tabindex="-1"
+			data-newsletter-error
+			hidden={!hasErrors}
+		>
+			<ul data-newsletter-error-list>
+				{summaryItems.map((message) => <li>{message}</li>)}
+			</ul>
+		</div>
+
+		<div
+			class="feedback feedback--success"
+			role="status"
+			aria-live="polite"
+			tabindex="-1"
+			data-newsletter-success
+			hidden={!successMessage}
+		>
+			<p data-newsletter-success-message>{successMessage ?? ''}</p>
+		</div>
+
+		<div class="newsletter-row">
+			<div class="field field--email">
+				<label for="newsletter-email">Tu correo electrónico</label>
+				<div class="input-action-group">
+					<input
+						id="newsletter-email"
+						name="email"
+						type="email"
+						required
+						autocomplete="email"
+						placeholder="tu@correo.com"
+						value={email}
+						aria-invalid={emailError ? 'true' : undefined}
+						aria-describedby={emailError ? 'newsletter-email-error' : undefined}
+					/>
+					<button type="submit" class="submit-button" data-newsletter-submit>
+						Suscribirme
+					</button>
+				</div>
+				<p
+					id="newsletter-email-error"
+					class="field-error"
+					data-error-for="email"
+					hidden={!emailError}
+				>
+					{emailError ?? ''}
+				</p>
+			</div>
+		</div>
+
+		<div class="field field--checkbox">
+			<div class="checkbox-row">
+				<input
+					id="newsletter-consent"
+					name="consent"
+					type="checkbox"
+					value="1"
+					checked={consent === true ? true : undefined}
+					aria-invalid={consentError ? 'true' : undefined}
+					aria-describedby={consentError ? 'newsletter-consent-error' : undefined}
+				/>
+				<label for="newsletter-consent">
+					Acepto la <a href="/privacidad-y-cookies/">Política de privacidad</a> para recibir novedades de Peca Sano.
+				</label>
+			</div>
+			<p
+				id="newsletter-consent-error"
+				class="field-error"
+				data-error-for="consent"
+				hidden={!consentError}
+			>
+				{consentError ?? ''}
+			</p>
+		</div>
+	</form>
+</section>
+
+<script>
+	type NewsletterApiError = { field?: string; message?: string };
+	type NewsletterApiResponse = {
+		ok?: boolean;
+		message?: string;
+		errors?: NewsletterApiError[];
+	};
+
+	const FIELD_REFS: Record<string, { inputId: string; errorId: string }> = {
+		email: { inputId: 'newsletter-email', errorId: 'newsletter-email-error' },
+		consent: { inputId: 'newsletter-consent', errorId: 'newsletter-consent-error' },
+	};
+
+	for (const form of document.querySelectorAll<HTMLFormElement>('form[data-newsletter-form]')) {
+		const submitButton = form.querySelector<HTMLButtonElement>('[data-newsletter-submit]');
+		const errorSummary = form.querySelector<HTMLElement>('[data-newsletter-error]');
+		const errorList = form.querySelector<HTMLUListElement>('[data-newsletter-error-list]');
+		const successBox = form.querySelector<HTMLElement>('[data-newsletter-success]');
+		const successMessage = form.querySelector<HTMLElement>('[data-newsletter-success-message]');
+
+		if (!submitButton || !errorSummary || !errorList || !successBox || !successMessage) continue;
+
+		const defaultLabel = submitButton.textContent?.trim() || 'Suscribirme';
+		let submitting = false;
+
+		const clearFieldErrors = () => {
+			for (const { inputId, errorId } of Object.values(FIELD_REFS)) {
+				const input = form.querySelector<HTMLElement>(`#${inputId}`);
+				const errorEl = form.querySelector<HTMLElement>(`#${errorId}`);
+				if (input) {
+					input.removeAttribute('aria-invalid');
+					input.removeAttribute('aria-describedby');
+				}
+				if (errorEl) {
+					errorEl.textContent = '';
+					errorEl.hidden = true;
+				}
+			}
+		};
+
+		const showErrors = (messages: string[], fieldErrors: NewsletterApiError[]) => {
+			successBox.hidden = true;
+			successMessage.textContent = '';
+			clearFieldErrors();
+
+			const grouped = new Map<string, string[]>();
+			for (const err of fieldErrors) {
+				if (!err.field || !err.message) continue;
+				const list = grouped.get(err.field) ?? [];
+				list.push(err.message);
+				grouped.set(err.field, list);
+			}
+
+			let firstInvalidInput: HTMLElement | null = null;
+			for (const [field, fieldMessages] of grouped) {
+				const refs = FIELD_REFS[field];
+				if (!refs) continue;
+				const input = form.querySelector<HTMLElement>(`#${refs.inputId}`);
+				const errorEl = form.querySelector<HTMLElement>(`#${refs.errorId}`);
+				if (input) {
+					input.setAttribute('aria-invalid', 'true');
+					input.setAttribute('aria-describedby', refs.errorId);
+					if (!firstInvalidInput) firstInvalidInput = input;
+				}
+				if (errorEl) {
+					errorEl.textContent = fieldMessages.join(' ');
+					errorEl.hidden = false;
+				}
+			}
+
+			const uniqueMessages: string[] = [];
+			for (const msg of messages) {
+				if (msg && !uniqueMessages.includes(msg)) uniqueMessages.push(msg);
+			}
+			for (const err of fieldErrors) {
+				if (err.message && !uniqueMessages.includes(err.message)) uniqueMessages.push(err.message);
+			}
+			if (uniqueMessages.length === 0) {
+				uniqueMessages.push('No se ha podido completar la suscripción. Revisa los datos e inténtalo de nuevo.');
+			}
+
+			errorList.replaceChildren(
+				...uniqueMessages.map((msg) => {
+					const li = document.createElement('li');
+					li.textContent = msg;
+					return li;
+				}),
+			);
+			errorSummary.hidden = false;
+
+			if (firstInvalidInput) {
+				firstInvalidInput.focus();
+			} else {
+				errorSummary.focus();
+			}
+		};
+
+		form.addEventListener('submit', async (event) => {
+			event.preventDefault();
+			if (submitting) return;
+
+			submitting = true;
+			submitButton.disabled = true;
+			submitButton.textContent = 'Enviando…';
+
+			try {
+				const response = await fetch(form.action, {
+					method: 'POST',
+					body: new FormData(form),
+					headers: { Accept: 'application/json' },
+				});
+
+				let payload: NewsletterApiResponse | null = null;
+				try {
+					payload = (await response.json()) as NewsletterApiResponse;
+				} catch {
+					payload = null;
+				}
+
+				if (response.ok && payload?.ok) {
+					clearFieldErrors();
+					errorSummary.hidden = true;
+					errorList.replaceChildren();
+					successMessage.textContent =
+						payload.message || '¡Gracias! Te hemos apuntado a la lista de Peca Sano.';
+					successBox.hidden = false;
+					form.reset();
+					successBox.focus();
+					return;
+				}
+
+				const topMessages = payload?.message ? [payload.message] : [];
+				const fieldErrors = Array.isArray(payload?.errors) ? payload.errors : [];
+				showErrors(topMessages, fieldErrors);
+			} catch {
+				showErrors(
+					['No se ha podido enviar la suscripción en este momento. Comprueba tu conexión e inténtalo de nuevo.'],
+					[],
+				);
+			} finally {
+				submitting = false;
+				submitButton.disabled = false;
+				submitButton.textContent = defaultLabel;
+			}
+		});
+	}
+</script>
+
+<style>
+	.newsletter-box {
+		margin-top: 2.5rem;
+		padding: 1.5rem 1.25rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.875rem;
+		background: var(--color-surface);
+		display: flex;
+		flex-direction: column;
+		gap: 1.125rem;
+		min-width: 0;
+	}
+
+	.newsletter-copy h2 {
+		margin: 0;
+		color: var(--color-ink);
+		font-family: var(--font-heading);
+		font-size: clamp(1.375rem, 2.6vw, 1.625rem);
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+	}
+
+	.newsletter-lead {
+		margin: 0.5rem 0 0;
+		max-width: 58ch;
+		color: var(--color-muted);
+		font-size: 0.9375rem;
+		line-height: 1.55;
+	}
+
+	.newsletter-form {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0.875rem;
+		min-width: 0;
+	}
+
+	/* Visually hidden off-screen without display:none so naive bots still fill it. */
+	.honeypot {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+		min-width: 0;
+	}
+
+	.field--email > label {
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: var(--color-ink);
+	}
+
+	.input-action-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.625rem;
+		min-width: 0;
+	}
+
+	.input-action-group input[type='email'] {
+		width: 100%;
+		min-width: 0;
+		padding: 0.625rem 0.875rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+		background: var(--color-bg);
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 1rem;
+		line-height: 1.4;
+	}
+
+	.input-action-group input[type='email'][aria-invalid='true'] {
+		border-color: #9f2d20;
+		background: #fff8f7;
+	}
+
+	.submit-button {
+		padding: 0.625rem 1.375rem;
+		border: 1px solid var(--color-accent);
+		border-radius: 999px;
+		background: var(--color-accent);
+		color: #ffffff;
+		font: inherit;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 120ms ease, border-color 120ms ease;
+	}
+
+	.submit-button:hover:not(:disabled) {
+		background: #245536;
+		border-color: #245536;
+	}
+
+	.submit-button:disabled {
+		opacity: 0.65;
+		cursor: wait;
+	}
+
+	.field--checkbox {
+		gap: 0.25rem;
+	}
+
+	.checkbox-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.55rem;
+	}
+
+	.checkbox-row input[type='checkbox'] {
+		flex: 0 0 auto;
+		width: 1.0625rem;
+		height: 1.0625rem;
+		margin: 0.2rem 0 0;
+		accent-color: var(--color-accent);
+		cursor: pointer;
+	}
+
+	.checkbox-row label {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		line-height: 1.45;
+		cursor: pointer;
+	}
+
+	.checkbox-row a {
+		font-weight: 600;
+	}
+
+	input[type='email']:focus-visible,
+	input[type='checkbox']:focus-visible,
+	.submit-button:focus-visible,
+	.checkbox-row a:focus-visible,
+	.feedback:focus {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	.checkbox-row a:focus-visible {
+		border-radius: 0.25rem;
+	}
+
+	.field-error {
+		margin: 0;
+		color: #9f2d20;
+		font-size: 0.875rem;
+		font-weight: 500;
+	}
+
+	.feedback {
+		padding: 0.75rem 0.9rem;
+		border-radius: 0.5rem;
+		font-size: 0.9375rem;
+	}
+
+	.feedback--error {
+		border: 1px solid #d9a098;
+		background: #fff5f3;
+		color: #7c2016;
+	}
+
+	.feedback--error ul {
+		margin: 0;
+		padding-left: 1.25rem;
+	}
+
+	.feedback--success {
+		border: 1px solid #a9cbb4;
+		background: #edf6f0;
+		color: #1f4b2f;
+	}
+
+	.feedback--success p {
+		margin: 0;
+		font-weight: 500;
+	}
+
+	@media (min-width: 40rem) {
+		.newsletter-box {
+			margin-top: 3rem;
+			padding: 1.75rem 2rem;
+		}
+
+		.input-action-group {
+			flex-direction: row;
+			align-items: stretch;
+			max-width: 34rem;
+		}
+
+		.input-action-group input[type='email'] {
+			flex: 1 1 auto;
+		}
+
+		.submit-button {
+			flex: 0 0 auto;
+		}
+	}
+
+	@media print {
+		.newsletter-box {
+			display: none !important;
+		}
+	}
+</style>

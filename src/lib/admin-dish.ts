@@ -13,6 +13,7 @@ import {
   type IngredientGroup,
 } from './dish-schema';
 import type { FoodIndex } from './nutrition-table';
+import type { RecommendedItem } from './recommended';
 import type { StoredDishVideo } from './submissions';
 import type { DishTag } from './tags';
 import { normalizeText } from './text';
@@ -41,6 +42,7 @@ export type DishOverrideData = {
   ingredients: Ingredient[];
   steps: string[];
   videos: StoredDishVideo[];
+  recommended?: RecommendedItem[];
 };
 
 export type ValidateAdminDishOverrideResult =
@@ -61,6 +63,15 @@ function sanitizeStoredVideo(video: StoredDishVideo): StoredDishVideo {
     creator: video.creator,
   };
   if (video.profile !== undefined) clean.profile = video.profile;
+  return clean;
+}
+
+function sanitizeRecommendedItem(item: RecommendedItem): RecommendedItem {
+  const clean: RecommendedItem = {
+    name: item.name,
+    url: item.url,
+  };
+  if (item.note !== undefined) clean.note = item.note;
   return clean;
 }
 
@@ -137,6 +148,11 @@ export function mergeDishOverrides(
     if (override.inspiredBy !== undefined) {
       merged.inspiredBy = override.inspiredBy;
     }
+    if (override.recommended !== undefined) {
+      merged.recommended = override.recommended.map(sanitizeRecommendedItem);
+    } else if (original && original.recommended !== undefined) {
+      merged.recommended = original.recommended;
+    }
     if (original && original.photo !== undefined) {
       merged.photo = original.photo;
     }
@@ -209,6 +225,12 @@ export function validateAdminDishOverride(
 
   if (dish.inspiredBy !== undefined) {
     data.inspiredBy = dish.inspiredBy;
+  }
+  if (
+    dish.recommended.length > 0 ||
+    (isPlainObject(rawOverride) && Object.hasOwn(rawOverride, 'recommended'))
+  ) {
+    data.recommended = dish.recommended.map(sanitizeRecommendedItem);
   }
 
   return { ok: true, data };

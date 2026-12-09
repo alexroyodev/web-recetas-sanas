@@ -18,6 +18,7 @@ import {
 import type { LegalIssue } from './legal';
 import { buildNutrition } from './nutrition';
 import { resolveFoodRef, type FoodTable, type FoodValidationError } from './nutrition-table';
+import { draftRecommended, validateRecommended } from './recommended';
 import { draftTags, validateTags, type DishTag } from './tags';
 import { compareDishNames, nameKey, normalizeText } from './text';
 import { draftVideos, validateVideos } from './videos';
@@ -82,6 +83,7 @@ const FIELD_LABELS: Record<string, string> = {
   draft: 'borrador',
   videos: 'vídeos',
   tags: 'temáticas',
+  recommended: 'recomendados',
 };
 
 const INGREDIENT_LABELS: Record<string, string> = {
@@ -97,6 +99,13 @@ const VIDEO_LABELS: Record<string, string> = {
   url: 'dirección',
   creator: 'creador',
   profile: 'perfil',
+};
+
+/** Fields of a recommended product (spec 012, RF-5); an unknown key is shown as written. */
+const RECOMMENDED_LABELS: Record<string, string> = {
+  name: 'nombre',
+  url: 'dirección',
+  note: 'nota',
 };
 
 const GROUP_LABELS: Record<string, string> = {
@@ -163,6 +172,8 @@ function describeField(path: Path, data: unknown): string {
   if (key === 'steps') return `paso ${position(index)}`;
   // "vídeo 2: dirección" (spec 003, RF-14).
   if (key === 'videos') return withSubfield(`vídeo ${position(index)}`, rest[0], VIDEO_LABELS);
+  // "recomendado 2: dirección" (spec 012, RF-5).
+  if (key === 'recommended') return withSubfield(`recomendado ${position(index)}`, rest[0], RECOMMENDED_LABELS);
   // "temáticas 2" (spec 006, RF-2).
   if (key === 'tags') return `temáticas ${position(index)}`;
   if (key !== 'ingredients') return [topLabel, ...path.slice(1).map(String)].join('.');
@@ -301,6 +312,10 @@ export function validateCatalog(
     const tags = validateTags(data.tags);
     for (const { path, message } of tags.issues) addError(path, message);
 
+    // Recommended products / affiliate links (spec 012, RF-5), checked apart from the schema.
+    const recommended = validateRecommended(data.recommended);
+    for (const { path, message } of recommended.issues) addError(path, message);
+
     candidates.push({
       index,
       name: dishName,
@@ -310,6 +325,7 @@ export function validateCatalog(
             ...result.data,
             videos: videos.videos,
             tags: tags.tags,
+            recommended: recommended.items,
             ingredientFoodIds: collectIngredientFoodIds(data.ingredients, foods.index),
           }
         : undefined,
@@ -419,6 +435,8 @@ export function toDraftView(entry: RawDishEntry, availablePhotos: ReadonlySet<st
     videos: nonEmpty(draftVideos(data.videos)),
     // Spec 006, RF-3: only the valid deduplicated tags; none left counts as not given.
     tags: nonEmpty(draftTags(data.tags)),
+    // Spec 012, RF-5: only the valid recommended products; none left counts as not given.
+    recommended: nonEmpty(draftRecommended(data.recommended)),
   };
   // Absent rather than `undefined`, so the view only carries the fields that can be shown.
   const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));

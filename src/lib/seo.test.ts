@@ -58,6 +58,7 @@ function makeDish(overrides: Partial<Dish> = {}): Dish {
     },
     videos: [],
     tags: ['bowls', 'asiatica'],
+    recommended: [],
     ingredientFoodIds: [],
     ...overrides,
   };
