@@ -1,0 +1,28 @@
+name: Brownies de batata
+photo: brownies-de-batata.jpg
+description: Brownies de chocolate intensos y jugosos con base de batata asada, harina de avena, cacao puro y chips de chocolate negro.
+totalMinutes: 105
+difficulty: fácil
+servings: 8
+tags: [postres]
+videos:
+  - url: "https://www.tiktok.com/@sofiiaparedess_/video/7703676841789377810"
+    creator: sofiiaparedess_
+ingredients:
+  - { name: Batata, grams: 250, note: "1 unidad mediana pelada", food: batata }
+  - { name: Huevo, grams: 180, note: "3 huevos", food: huevo }
+  - { name: Miel, grams: 170, note: "½ taza (o sirope de arce o agave)", food: miel }
+  - { name: Harina de avena, grams: 35, note: "⅓ taza (añade un poco más si la batata es grande)", food: copos-de-avena }
+  - { name: Chips de chocolate negro, grams: 85, note: "½ taza (más unos pocos para poner encima)", food: chocolate-negro }
+  - { name: Cacao puro en polvo sin azúcar, toTaste: true, note: "3 cucharadas" }
+  - { name: Esencia de vainilla, toTaste: true, note: "2 cucharaditas" }
+  - { name: Bicarbonato sódico, toTaste: true, note: "½ cucharadita" }
+  - { name: Polvo para hornear, toTaste: true, note: "½ cucharadita" }
+  - { name: Sal, toTaste: true, note: "¼ cucharadita" }
+steps:
+  - Hornea la batata entera a 220 °C durante 50 minutos hasta que esté muy tierna.
+  - Cuando salga del horno, déjala templar un poco, quítale la piel y aplástala bien con un tenedor hasta obtener un puré fino.
+  - Añade los huevos, la miel (o sirope de arce/agave) y la vainilla, y mezcla hasta integrar.
+  - Incorpora los ingredientes secos (cacao en polvo, harina de avena, sal, bicarbonato y polvo para hornear) junto con los chips de chocolate negro y mezcla sin sobrebatir.
+  - Vierte la masa en un molde forrado con papel de horno y reparte unos cuantos chips de chocolate adicionales por encima.
+  - Hornea a 175 °C durante 40–50 minutos. Deja enfriar antes de cortar en porciones para que coja textura fudgy.

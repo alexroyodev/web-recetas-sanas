@@ -450,3 +450,83 @@
   protein: 2.18
   carbs: 8.66
   fat: 1.15
+
+# --- Garbanzos con salsa de verduras asadas y pollo deshilachado ---
+# Reutiliza: pechuga-de-pollo, aceite-de-oliva.
+
+- id: garbanzos-cocidos
+  name: Garbanzos cocidos, escurridos
+  source: { database: USDA, reference: "173801" }  # Chickpeas (garbanzo beans), mature seeds, canned, drained solids
+  kcal: 138
+  protein: 7.04
+  carbs: 22.87
+  fat: 2.47
+
+- id: caldo-de-pollo
+  name: Caldo de pollo listo para servir
+  source: { database: USDA, reference: "174536" }  # Soup, chicken broth, ready-to-serve
+  kcal: 6
+  protein: 0.64
+  carbs: 0.44
+  fat: 0.21
+
+- id: calabaza
+  name: Calabaza, cruda
+  source: { database: USDA, reference: "168448" }  # Pumpkin, raw
+  kcal: 26
+  protein: 1
+  carbs: 6.5
+  fat: 0.1
+
+- id: pimiento-rojo
+  name: Pimiento rojo, crudo
+  source: { database: USDA, reference: "170108" }  # Peppers, sweet, red, raw
+  kcal: 26
+  protein: 0.99
+  carbs: 6.03
+  fat: 0.3
+
+- id: pimiento-verde
+  name: Pimiento verde, crudo
+  source: { database: USDA, reference: "170427" }  # Peppers, sweet, green, raw
+  kcal: 20
+  protein: 0.86
+  carbs: 4.64
+  fat: 0.17
+
+- id: puerro
+  name: Puerro, crudo
+  source: { database: USDA, reference: "169246" }  # Leeks, (bulb and lower leaf-portion), raw
+  kcal: 61
+  protein: 1.5
+  carbs: 14.15
+  fat: 0.3
+
+- id: yogur-griego
+  name: Yogur griego natural
+  source: { database: USDA, reference: "171304" }  # Yogurt, Greek, plain, whole milk
+  kcal: 97
+  protein: 9
+  carbs: 4
+  fat: 5
+
+# --- Brownies de batata ---
+# Reutiliza: huevo, miel, copos-de-avena (molidos como harina de avena).
+# El cacao puro en polvo sin azúcar (USDA 169593, 37 g de fibra/100 g) no pasa la
+# comprobación 4/4/9; en la receta se añade como especia/aroma en nota ("3 cucharadas").
+
+- id: batata
+  name: Batata, cruda
+  source: { database: USDA, reference: "168482" }  # Sweet potato, raw, unprepared
+  kcal: 86
+  protein: 1.57
+  carbs: 20.12
+  fat: 0.05
+
+- id: chocolate-negro
+  name: Chocolate negro (70–85 % cacao)
+  source: { database: USDA, reference: "170273" }  # Chocolate, dark, 70-85% cacao solids
+  kcal: 598
+  protein: 7.79
+  carbs: 45.9
+  fat: 42.63

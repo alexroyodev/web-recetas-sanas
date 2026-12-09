@@ -1,0 +1,29 @@
+name: Garbanzos con salsa de verduras asadas y pollo deshilachado
+photo: garbanzos-verduras-asadas-pollo.jpg
+description: Garbanzos cocidos en una salsa cremosa de verduras asadas al horno y yogur griego, acompañados de pechuga de pollo deshilachada.
+totalMinutes: 50
+difficulty: fácil
+servings: 2
+tags: [bowls]
+videos:
+  - url: "https://www.tiktok.com/@recetasdewilly/video/7711060616248577302"
+    creator: recetasdewilly
+ingredients:
+  - { name: Garbanzos cocidos, grams: 500, note: "ya cocidos y escurridos", food: garbanzos-cocidos }
+  - { name: Pechuga de pollo, grams: 400, note: "2 pechugas", food: pechuga-de-pollo }
+  - { name: Caldo de pollo, grams: 250, note: "para la salsa (1 L para cocer el pollo)", food: caldo-de-pollo }
+  - { name: Calabaza, grams: 400, note: "1 calabaza pequeña pelada", food: calabaza }
+  - { name: Pimiento rojo, grams: 150, note: "1 unidad", food: pimiento-rojo }
+  - { name: Pimiento verde, grams: 120, note: "1 unidad", food: pimiento-verde }
+  - { name: Puerro, grams: 120, note: "1 unidad", food: puerro }
+  - { name: Yogur griego natural, grams: 125, note: "1 yogur", food: yogur-griego }
+  - { name: Aceite de oliva virgen extra, grams: 15, note: "para asar las verduras", food: aceite-de-oliva }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+  - { name: Cebollino fresco, toTaste: true, note: "opcional" }
+steps:
+  - Coloca en una fuente para horno la calabaza pelada, el pimiento rojo, el pimiento verde y el puerro troceados. Añade sal, pimienta negra y aceite de oliva, y hornea 40 minutos a 180 °C.
+  - Mientras tanto, pon las pechugas de pollo en un cazo con el litro de caldo de pollo, tapa y cuece a fuego bajo durante 30 minutos.
+  - Retira las pechugas del cazo y deshilacha el pollo con dos tenedores.
+  - Pasa las verduras asadas a un vaso de batidora junto con un vaso del caldo de cocción del pollo (unos 250 ml), el yogur griego, una pizca de sal y pimienta negra, y tritura hasta lograr una salsa fina y cremosa.
+  - Pon una sartén al fuego con los garbanzos ya cocidos, añade la salsa de verduras y el pollo deshilachado, integra todo bien y cocina a fuego bajo 5–6 minutos. Sirve con cebollino picado por encima si quieres.
