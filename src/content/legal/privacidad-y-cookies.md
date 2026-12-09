@@ -1,6 +1,6 @@
 ---
 status: aprobado
-updated: "2026-12-02"
+updated: "2026-12-09"
 ---
 ## Resumen
 
@@ -92,38 +92,34 @@ Algunas plataformas, como TikTok, muestran su propio banner de cookies dentro de
 - Si no pulsas "Cargar vídeo" ni abres un enlace a la plataforma ("Ver en…" o el perfil del creador), la plataforma no recibe nada.
 - Las cookies y datos que guarde una plataforma se pueden borrar desde la configuración de tu navegador. También puedes bloquear las cookies de terceros en esa misma configuración.
 
-## Base legal (Pendiente de revisión profesional)
-
-Propuesta, a confirmar por un profesional:
+## Base legal
 
 - **Registros técnicos de Vercel**: interés legítimo del titular en ofrecer la web y mantenerla segura (artículo 6.1.f del Reglamento General de Protección de Datos).
-- **Vídeos de las plataformas**: tu consentimiento, que das al pulsar "Cargar vídeo" en cada vídeo, después de leer el aviso que lo acompaña (artículo 6.1.a del Reglamento y artículo 22.2 de la Ley de Servicios de la Sociedad de la Información). Queda por confirmar si ese clic vale como consentimiento suficiente para las cookies de la plataforma, y qué responsabilidad tiene el titular por incrustar el reproductor.
-- **Envío de vídeos (gestión de la propuesta y posible aviso sobre el envío)**: ejecución de tu solicitud al enviar voluntariamente el formulario o interés legítimo del titular en moderar las propuestas del catálogo (artículo 6.1.b o 6.1.f del Reglamento General de Protección de Datos; encaje concreto por confirmar).
+- **Vídeos de las plataformas**: tu consentimiento, que das al pulsar "Cargar vídeo" en cada vídeo, después de leer el aviso que lo acompaña (artículo 6.1.a del Reglamento y artículo 22.2 de la Ley de Servicios de la Sociedad de la Información).
+- **Envío de vídeos (gestión de la propuesta y posible aviso sobre el envío)**: ejecución de tu solicitud al enviar voluntariamente el formulario o interés legítimo del titular en moderar las propuestas del catálogo (artículo 6.1.b o 6.1.f del Reglamento General de Protección de Datos).
 - **Control anti-spam del formulario (huella temporal de la IP)**: interés legítimo del titular en frenar envíos masivos o automatizados sin cargar rastreadores ni pruebas de terceros (artículo 6.1.f del Reglamento General de Protección de Datos).
-- **Casilla opcional de comunicaciones futuras**: tu consentimiento expreso e independiente al marcar voluntariamente esa casilla, que puedes retirar en cualquier momento (artículo 6.1.a del Reglamento General de Protección de Datos y artículo 21 de la Ley de Servicios de la Sociedad de la Información).
+- **Casilla opcional de comunicaciones futuras y suscripción a la newsletter**: tu consentimiento expreso e independiente al marcar voluntariamente la casilla, que puedes retirar en cualquier momento (artículo 6.1.a del Reglamento General de Protección de Datos y artículo 21 de la Ley de Servicios de la Sociedad de la Información).
 - **Correos que envíes al titular**: atender tu consulta o la solicitud de tus derechos.
 
-## Cuánto tiempo se conservan los datos (Pendiente de revisión profesional)
+## Cuánto tiempo se conservan los datos
 
-Propuesta, a confirmar por un profesional:
-
-- Si solo navegas por la web sin enviar el formulario, esta no conserva por su cuenta ningún dato tuyo.
-- Los registros técnicos de Vercel se conservan durante el plazo que fija Vercel en su política y en las condiciones del servicio. El plazo concreto queda por confirmar.
+- Si solo navegas por la web sin enviar ningún formulario, esta no conserva por su cuenta ningún dato tuyo.
+- Los registros técnicos de Vercel se conservan durante el plazo que fija Vercel en su política y en las condiciones del servicio.
 - Los datos que guarden YouTube, TikTok o Instagram se conservan según la política de cada plataforma.
 - **Envíos de vídeos sin marcar la casilla de comunicaciones futuras**: se conservan durante **90 días** tras aprobar o rechazar el envío (o antes si solicitas su borrado).
-- **Envíos de vídeos marcando la casilla opcional de comunicaciones futuras**: se conservan hasta que retires tu consentimiento o solicites el borrado de tus datos.
+- **Envíos de vídeos marcando la casilla opcional de comunicaciones futuras y suscripción a la newsletter**: se conservan hasta que retires tu consentimiento o solicites el borrado de tus datos.
 - **Huella (*hash*) temporal de la IP para anti-spam**: se conserva únicamente de forma temporal durante el tiempo necesario para controlar el límite de envíos.
 - Los correos que envíes al titular se conservan el tiempo necesario para responderte y atender tu solicitud.
 
 ## Tus derechos
 
-Puedes pedir el acceso a tus datos, su rectificación o supresión (borrado), oponerte a su tratamiento, pedir que se limite y pedir su portabilidad. Si marcaste la casilla opcional de comunicaciones futuras al proponer un vídeo, también puedes **retirar tu consentimiento en cualquier momento** (sin que ello afecte a la licitud del tratamiento previo ni al vídeo ya publicado). Para ejercer cualquiera de estos derechos, escribe al correo de contacto que aparece arriba.
+Puedes pedir el acceso a tus datos, su rectificación o supresión (borrado), oponerte a su tratamiento, pedir que se limite y pedir su portabilidad. Si marcaste la casilla opcional de comunicaciones futuras al proponer un vídeo o te suscribiste a la newsletter, también puedes **retirar tu consentimiento en cualquier momento** (sin que ello afecte a la licitud del tratamiento previo ni al vídeo ya publicado). Para ejercer cualquiera de estos derechos, escribe al correo de contacto que aparece arriba.
 
-Si solo navegas sin enviar el formulario, esta web no guarda datos tuyos por su cuenta. Para los datos que tratan YouTube, TikTok o Instagram al cargar un vídeo o abrir un enlace a su plataforma, puedes ejercer tus derechos directamente ante cada plataforma, como explica su política.
+Si solo navegas sin enviar ningún formulario, esta web no guarda datos tuyos por su cuenta. Para los datos que tratan YouTube, TikTok o Instagram al cargar un vídeo o abrir un enlace a su plataforma, puedes ejercer tus derechos directamente ante cada plataforma, como explica su política.
 
-### Derecho a reclamar (Pendiente de revisión profesional)
+### Derecho a reclamar
 
-Propuesta, a confirmar por un profesional: si crees que tus datos no se han tratado correctamente, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (aepd.es).
+Si crees que tus datos no se han tratado correctamente, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (aepd.es).
 
 ## Cambios en este texto
 
