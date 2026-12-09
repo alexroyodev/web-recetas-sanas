@@ -1,22 +1,22 @@
 ---
 status: aprobado
-updated: "2026-11-26"
+updated: "2026-12-09"
 ---
 ## Titular de la web
 
 El titular de esta web y su correo de contacto aparecen arriba. Puedes escribir a ese correo para cualquier consulta sobre la web.
 
-### Datos identificativos (Pendiente de revisión profesional)
+### Datos identificativos
 
-Propuesta, a confirmar por un profesional: como la web no tiene actividad económica, basta con el nombre del titular y un correo de contacto. Queda por confirmar si la Ley de Servicios de la Sociedad de la Información exige más datos en este caso.
+Los datos identificativos del titular de esta web son el nombre y el correo electrónico de contacto indicados en la parte superior de esta página.
 
 ## Qué es esta web
 
 Peca Sano es una web de recetas: platos de restaurante elegidos a mano y recreados en una versión más sana, con los ingredientes en gramos, los pasos y una estimación de las macros por ración.
 
-### Sin actividad económica (Pendiente de revisión profesional)
+### Sin actividad económica
 
-Propuesta, a confirmar por un profesional: es un proyecto personal sin actividad económica. No vende productos ni servicios, no tiene publicidad ni enlaces de afiliados y no cobra por su contenido. Es una declaración del titular.
+Es un proyecto personal sin actividad económica. No vende productos ni servicios, no tiene publicidad ni enlaces de afiliados y no cobra por su contenido.
 
 ## Propiedad de los contenidos
 
@@ -26,9 +26,7 @@ Propuesta, a confirmar por un profesional: es un proyecto personal sin actividad
 
 ## Valores nutricionales
 
-### Son estimaciones, no consejo médico (Pendiente de revisión profesional)
-
-Propuesta, a confirmar por un profesional:
+### Son estimaciones, no consejo médico
 
 - Las calorías y macros de cada receta (proteínas, hidratos de carbono y grasas) son **estimaciones**. Se calculan a partir de los gramos en crudo de cada ingrediente y de tablas públicas de composición de alimentos: BEDCA (Base de Datos Española de Composición de Alimentos) y, cuando un alimento no está en ella, USDA (Departamento de Agricultura de Estados Unidos).
 - Los valores reales cambian según la marca, la variedad, el tamaño de las piezas y la forma de cocinar.
