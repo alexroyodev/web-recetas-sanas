@@ -172,14 +172,26 @@ describe('buildRecipeJsonLd (RF-3)', () => {
       },
       totalTime: 'PT25M',
       recipeYield: '2 raciones',
+      recipeCategory: 'Plato principal',
+      recipeCuisine: 'Asiática',
       recipeIngredient: [
         'Salmón fresco — 180 g',
         'Arroz blanco — 120 g (en seco)',
         'Salsa de soja — al gusto',
       ],
       recipeInstructions: [
-        { '@type': 'HowToStep', position: 1, text: 'Cocer el arroz y dejar templar.' },
-        { '@type': 'HowToStep', position: 2, text: 'Cortar el salmón en dados y montar el bol.' },
+        {
+          '@type': 'HowToStep',
+          position: 1,
+          text: 'Cocer el arroz y dejar templar.',
+          url: 'https://pecasano.es/platos/poke-de-salmon/#paso-1',
+        },
+        {
+          '@type': 'HowToStep',
+          position: 2,
+          text: 'Cortar el salmón en dados y montar el bol.',
+          url: 'https://pecasano.es/platos/poke-de-salmon/#paso-2',
+        },
       ],
       keywords: 'Bowls, Asiática',
       nutrition: {
@@ -240,6 +252,27 @@ describe('buildRecipeJsonLd (RF-3)', () => {
     });
 
     expect(jsonLd).not.toHaveProperty('keywords');
+    expect(jsonLd.recipeCategory).toBe('Plato principal');
+    expect(jsonLd.recipeCuisine).toBe('Mediterránea');
+  });
+
+  it('derives recipeCategory and recipeCuisine from dish tags', () => {
+    const base = { canonicalUrl: 'https://pecasano.es/platos/x/', siteName: 'Peca Sano' };
+    expect(buildRecipeJsonLd(makeDish({ tags: ['postres'] }), base)).toMatchObject({
+      recipeCategory: 'Postre',
+      recipeCuisine: 'Mediterránea',
+    });
+    expect(buildRecipeJsonLd(makeDish({ tags: ['desayunos', 'postres'] }), base)).toMatchObject({
+      recipeCategory: 'Desayuno y postre',
+    });
+    expect(buildRecipeJsonLd(makeDish({ tags: ['italiana'] }), base)).toMatchObject({
+      recipeCategory: 'Plato principal',
+      recipeCuisine: 'Italiana',
+    });
+    expect(buildRecipeJsonLd(makeDish({ tags: ['hamburguesas'] }), base)).toMatchObject({
+      recipeCategory: 'Plato principal',
+      recipeCuisine: 'Americana',
+    });
   });
 
   it('omits nutrition when nutrition is hidden or incomplete', () => {

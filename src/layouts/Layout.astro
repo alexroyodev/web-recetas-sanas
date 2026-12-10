@@ -69,7 +69,11 @@ const currentPath = withoutTrailingSlash(Astro.url.pathname);
 			)
 		}
 		{jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
+		<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+		<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="shortcut icon" href="/favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{fullTitle}</title>
 	</head>

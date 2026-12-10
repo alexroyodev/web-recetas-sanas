@@ -6,7 +6,7 @@
 
 import type { Dish, Ingredient } from './dish-schema';
 import { formatIngredientLine } from './format';
-import { DISH_TAG_LABELS } from './tags';
+import { DISH_TAG_LABELS, type DishTag } from './tags';
 
 const DEFAULT_LOCAL_SITE_URL = 'http://localhost:4321';
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
@@ -94,6 +94,22 @@ function flattenDishIngredients(ingredients: Dish['ingredients']): Ingredient[] 
   return flat;
 }
 
+function deriveRecipeCategory(tags: readonly DishTag[]): string {
+  const hasBreakfast = tags.includes('desayunos');
+  const hasDessert = tags.includes('postres');
+  if (hasBreakfast && hasDessert) return 'Desayuno y postre';
+  if (hasBreakfast) return 'Desayuno';
+  if (hasDessert) return 'Postre';
+  return 'Plato principal';
+}
+
+function deriveRecipeCuisine(tags: readonly DishTag[]): string {
+  if (tags.includes('italiana')) return 'Italiana';
+  if (tags.includes('asiatica')) return 'Asiática';
+  if (tags.includes('hamburguesas')) return 'Americana';
+  return 'Mediterránea';
+}
+
 /** Builds a Schema.org `Recipe` JSON-LD object for a published dish (RF-3). */
 export function buildRecipeJsonLd(
   dish: Dish,
@@ -112,11 +128,14 @@ export function buildRecipeJsonLd(
     },
     totalTime: formatIsoDuration(dish.totalMinutes),
     recipeYield: dish.servings === 1 ? '1 ración' : `${dish.servings} raciones`,
+    recipeCategory: deriveRecipeCategory(dish.tags),
+    recipeCuisine: deriveRecipeCuisine(dish.tags),
     recipeIngredient: flattenDishIngredients(dish.ingredients).map(formatIngredientLine),
     recipeInstructions: dish.steps.map((text, index) => ({
       '@type': 'HowToStep',
       position: index + 1,
       text,
+      url: `${canonicalUrl}#paso-${index + 1}`,
     })),
   };
 

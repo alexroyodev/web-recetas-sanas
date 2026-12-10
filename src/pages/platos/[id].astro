@@ -124,8 +124,8 @@ if (!('isDraft' in dish)) {
 										</button>
 									</div>
 									<ol class="steps">
-										{dish.steps.map((step) => (
-											<li>{step}</li>
+										{dish.steps.map((step, index) => (
+											<li id={`paso-${index + 1}`}>{step}</li>
 										))}
 									</ol>
 								</section>
