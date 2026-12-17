@@ -1,0 +1,27 @@
+name: Fajita integral de pollo y verduras
+photo: fajita-integral-pollo-verduras.jpg
+description: Fajita integral rellena de pechuga de pollo salteada con cebolla, pimientos, calabacín y tomate, jugosa y saciante.
+totalMinutes: 15
+difficulty: fácil
+servings: 1
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DFXeMJCo7NL/"
+    creator: maydenyt
+ingredients:
+  - { name: Fajita integral, grams: 60, note: "1 unidad", food: tortilla-de-trigo-integral }
+  - { name: Pechuga de pollo, grams: 150, food: pechuga-de-pollo }
+  - { name: Tomate frito en aceite de oliva, grams: 100, food: tomate-frito }
+  - { name: Cebolla, grams: 100, food: cebolla }
+  - { name: Pimiento rojo, grams: 80, food: pimiento-rojo }
+  - { name: Pimiento amarillo, grams: 80, food: pimiento-amarillo }
+  - { name: Calabacín, grams: 100, food: calabacin }
+  - { name: Aceite de oliva virgen extra, grams: 5, food: aceite-de-oliva }
+  - { name: Sal, toTaste: true }
+steps:
+  - Corta la cebolla, los pimientos y el calabacín en tiras o dados pequeños, y la pechuga de pollo en trozos.
+  - Calienta el aceite en una sartén amplia y pocha la cebolla con una pizca de sal hasta que esté blanda.
+  - Añade los pimientos y el calabacín y saltea unos minutos, hasta que las verduras estén tiernas pero con algo de textura.
+  - Incorpora el pollo y cocina, removiendo, hasta que esté bien hecho por dentro.
+  - Añade el tomate frito y deja que la mezcla reduzca 2–3 minutos, hasta que quede jugosa pero sin exceso de líquido.
+  - Calienta la fajita unos segundos por cada lado, rellénala con la mezcla, ciérrala y sirve al momento.

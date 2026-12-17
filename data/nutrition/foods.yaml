@@ -530,3 +530,38 @@
   protein: 7.79
   carbs: 45.9
   fat: 42.63
+
+# --- Fajita integral de pollo y verduras ---
+# Reutiliza: pechuga-de-pollo, tomate-frito, pimiento-rojo, aceite-de-oliva.
+
+- id: tortilla-de-trigo-integral
+  name: Tortilla de trigo integral
+  source: { database: USDA, reference: "174081" }  # Tortillas, ready-to-bake or -fry, whole wheat
+  kcal: 310
+  protein: 9.8
+  carbs: 45.9
+  fat: 9.8
+
+- id: cebolla
+  name: Cebolla, cruda
+  source: { database: USDA, reference: "170000" }  # Onions, raw
+  kcal: 40
+  protein: 1.1
+  carbs: 9.34
+  fat: 0.1
+
+- id: pimiento-amarillo
+  name: Pimiento amarillo, crudo
+  source: { database: USDA, reference: "169383" }  # Peppers, sweet, yellow, raw
+  kcal: 27
+  protein: 1
+  carbs: 6.32
+  fat: 0.21
+
+- id: calabacin
+  name: Calabacín con piel, crudo
+  source: { database: USDA, reference: "169291" }  # Squash, summer, zucchini, includes skin, raw
+  kcal: 17
+  protein: 1.21
+  carbs: 3.11
+  fat: 0.32
