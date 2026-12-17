@@ -1,0 +1,25 @@
+name: Pasta con pollo y calabacín gratinada
+photo: pasta-pollo-calabacin-gratinada.jpg
+description: Macarrones con contramuslo de pollo, cebolla y calabacín, gratinados al horno con mozzarella y parmesano.
+totalMinutes: 30
+difficulty: fácil
+servings: 4
+tags: [italiana]
+videos:
+  - url: "https://www.instagram.com/reel/Db8W6zmKR2h/"
+    creator: eliviccinutricion
+ingredients:
+  - { name: Macarrones integrales, grams: 320, note: "4 puñados (1 por persona)", food: pasta-integral }
+  - { name: Contramuslo de pollo deshuesado, grams: 480, note: "4 unidades", food: contramuslo-de-pollo }
+  - { name: Calabacín, grams: 300, note: "1 unidad y media", food: calabacin }
+  - { name: Cebolla, grams: 150, note: "1 unidad", food: cebolla }
+  - { name: Mozzarella, grams: 60, note: "1 puñadito", food: mozzarella }
+  - { name: Parmesano Grana Padano, grams: 20, note: "2 cucharadas", food: queso-parmesano }
+  - { name: Aceite de oliva virgen extra, grams: 15, note: "para rehogar", food: aceite-de-oliva }
+  - { name: Sal, toTaste: true }
+steps:
+  - Corta la cebolla, el calabacín y los contramuslos de pollo en trozos de bocado.
+  - Rehoga primero la cebolla con el pollo en una sartén amplia con el aceite de oliva y sal, y añade el calabacín al final para que no se cocine demasiado y conserve algo de textura.
+  - Mientras tanto, cuece la pasta en abundante agua con sal según las indicaciones del envase y escúrrela.
+  - Mezcla la pasta con el pollo y las verduras en una fuente apta para horno.
+  - Cubre con la mozzarella y el parmesano y gratina a 180 °C durante 5–10 minutos, hasta que el queso se funda y se dore ligeramente.

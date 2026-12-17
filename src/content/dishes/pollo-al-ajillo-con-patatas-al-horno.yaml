@@ -1,0 +1,30 @@
+name: Pollo al ajillo con patatas al horno
+photo: pollo-al-ajillo-con-patatas-al-horno.jpg
+description: Pechuga de pollo en dados marinada con ajo, limón y perejil, horneada sobre patatas en una sola fuente.
+totalMinutes: 80
+difficulty: fácil
+servings: 2
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DfQEexxtESg/"
+    creator: myebycosta
+ingredients:
+  - title: Base
+    items:
+      - { name: Patatas, grams: 400, note: "2 unidades medianas en cubitos", food: patata }
+      - { name: Pechuga de pollo, grams: 400, note: "2 pechugas en cubos", food: pechuga-de-pollo }
+      - { name: Aceite de oliva virgen extra, grams: 10, note: "para hornear las patatas", food: aceite-de-oliva }
+      - { name: Vino blanco, toTaste: true, note: "50 ml" }
+      - { name: Sal, toTaste: true }
+  - title: Picadillo
+    items:
+      - { name: Ajo, grams: 24, note: "6 dientes", food: ajo }
+      - { name: Zumo de limón, grams: 45, note: "1 limón", food: zumo-de-limon }
+      - { name: Aceite de oliva virgen extra, grams: 10, note: "para el picadillo", food: aceite-de-oliva }
+      - { name: Perejil fresco, toTaste: true }
+      - { name: Sal, toTaste: true }
+steps:
+  - Pon las patatas en cubitos en una fuente de horno con un poco de aceite de oliva y sal. Hornea 40 minutos a 200 °C, removiendo a mitad de tiempo.
+  - Tritura los ajos con el zumo de limón, el perejil fresco, el aceite de oliva y una pizca de sal hasta obtener el picadillo. Mézclalo con la pechuga de pollo en cubos y deja reposar mientras se hacen las patatas.
+  - Coloca el pollo marinado sobre las patatas, añade el vino blanco y mezcla bien.
+  - Hornea 40 minutos más a 200 °C, hasta que el pollo esté hecho y las patatas tiernas. Sirve al momento.

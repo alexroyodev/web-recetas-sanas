@@ -565,3 +565,21 @@
   protein: 1.21
   carbs: 3.11
   fat: 0.32
+
+# --- Pollo al ajillo con patatas al horno y Pasta con pollo y calabacín gratinada ---
+
+- id: patata
+  name: Patata con piel, cruda
+  source: { database: USDA, reference: "170026" }  # Potatoes, flesh and skin, raw
+  kcal: 77
+  protein: 2.05
+  carbs: 17.49
+  fat: 0.09
+
+- id: queso-parmesano
+  name: Queso parmesano curado (tipo Grana Padano)
+  source: { database: USDA, reference: "170848" }  # Cheese, parmesan, hard
+  kcal: 392
+  protein: 35.75
+  carbs: 3.22
+  fat: 25
