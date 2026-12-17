@@ -1,0 +1,23 @@
+name: Cuadraditos de limón, ricota y arándanos
+description: Bocaditos horneados de ricota, yogur y limón con arándanos jugosos, ligeros y listos en media hora.
+totalMinutes: 30
+difficulty: fácil
+servings: 8
+tags: [postres, desayunos]
+videos:
+  - url: "https://www.instagram.com/reel/DReyi7-jeMP/"
+    creator: nutrileilalev
+ingredients:
+  - { name: Huevos, grams: 120, note: "2 unidades", food: huevo }
+  - { name: Yogur desnatado, grams: 125, note: "1 unidad", food: yogur-desnatado-natural }
+  - { name: Ricota magra, grams: 250, food: ricota }
+  - { name: Zumo y ralladura de limón, grams: 40, note: "1 limón", food: zumo-de-limon }
+  - { name: Harina integral, grams: 60, food: harina-de-trigo-integral }
+  - { name: Arándanos, grams: 100, food: arandanos }
+  - { name: Levadura química, toTaste: true, note: "5 g" }
+  - { name: Edulcorante, toTaste: true }
+steps:
+  - Tritura los huevos, el yogur desnatado, la ricota, el zumo y ralladura de limón y el edulcorante.
+  - Añade la harina integral y la levadura química; incorpora los arándanos pasados ligeramente por harina.
+  - Vierte la mezcla en un molde y hornea 20 minutos a 180 °C.
+  - Deja enfriar por completo y corta en 8 cuadraditos.

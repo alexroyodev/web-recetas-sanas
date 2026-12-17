@@ -1,0 +1,28 @@
+name: Ñoquis con atún, calabacín y queso
+photo: noquis-con-atun-calabacin-y-queso.jpg
+description: Ñoquis tiernos cocinados en una sartén con calabacín dorado, atún al natural, salsa de tomate y queso fundido.
+totalMinutes: 20
+difficulty: fácil
+servings: 3
+tags: [italiana, comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DQBUrskiEFT/"
+    creator: cocinandomelavida
+ingredients:
+  - { name: Ñoquis, grams: 500, food: noquis }
+  - { name: Calabacín, grams: 300, food: calabacin }
+  - { name: Atún al natural escurrido, grams: 160, food: atun-al-natural }
+  - { name: Salsa de tomate, grams: 75, food: tomate-frito }
+  - { name: Queso rallado, grams: 60, food: mozzarella }
+  - { name: Aceite de oliva, grams: 10, food: aceite-de-oliva }
+  - { name: Agua, toTaste: true, note: "250 ml" }
+  - { name: Orégano, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Ajo en polvo, toTaste: true }
+steps:
+  - Corta el calabacín en dados y dóralo en una sartén con el aceite de oliva, sal y pimienta hasta que esté tierno.
+  - Añade el atún escurrido y el ajo en polvo, y cocina 2 minutos removiendo.
+  - Incorpora la salsa de tomate, el agua y los ñoquis crudos.
+  - Tapa la sartén y cocina a fuego medio-bajo unos 5 minutos, hasta que los ñoquis estén tiernos.
+  - Apaga el fuego, añade el orégano y el queso rallado, tapa de nuevo y deja fundir con el calor residual antes de servir.

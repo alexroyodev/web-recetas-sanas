@@ -1,0 +1,30 @@
+name: Potaje exprés de legumbres
+description: Potaje rápido y reconfortante de garbanzos con verduras pochadas y trituradas para lograr una textura cremosa.
+totalMinutes: 30
+difficulty: fácil
+servings: 4
+tags: [bowls]
+videos:
+  - url: "https://www.instagram.com/reel/DY_9UBlIWfx/"
+    creator: gloriacarrion_
+ingredients:
+  - { name: Garbanzos cocidos escurridos, grams: 800, food: garbanzos-cocidos }
+  - { name: Cebolla, grams: 150, food: cebolla }
+  - { name: Pimiento verde, grams: 120, food: pimiento-verde }
+  - { name: Pimiento rojo, grams: 80, food: pimiento-rojo }
+  - { name: Tomate, grams: 150, food: tomate }
+  - { name: Zanahoria, grams: 100, food: zanahoria }
+  - { name: Patata, grams: 200, food: patata }
+  - { name: Aceite de oliva, grams: 20, food: aceite-de-oliva }
+  - { name: Agua, toTaste: true, note: "400 ml" }
+  - { name: Pimentón, toTaste: true, note: "3 g" }
+  - { name: Comino, toTaste: true, note: "2 g" }
+  - { name: Cúrcuma, toTaste: true, note: "1 g" }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Dora las verduras cortadas en trozos grandes con el aceite de oliva durante 4–5 minutos.
+  - Añade el pimentón, el comino, la cúrcuma, sal, pimienta y el agua; tapa y cocina 20 minutos a fuego medio.
+  - Tritura las verduras, reservando algunos trozos de patata y zanahoria si prefieres conservar textura.
+  - Incorpora los garbanzos cocidos y cocina unos minutos más.
+  - Opcionalmente, sirve acompañado de un picadillo fresco de cebolla, pimientos y pepino aliñado.

@@ -1,0 +1,22 @@
+name: Tortitas de atún, calabacín y maíz
+description: Tortitas jugosas a la sartén elaboradas con atún escurrido, calabacín rallado, maíz dulce y huevo.
+totalMinutes: 15
+difficulty: fácil
+servings: 2
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DW9wX8OEXA_/"
+    creator: marilynchagoya
+ingredients:
+  - { name: Atún al natural escurrido, grams: 200, food: atun-al-natural }
+  - { name: Calabacín rallado, grams: 250, food: calabacin }
+  - { name: Maíz dulce, grams: 150, food: maiz-dulce }
+  - { name: Huevos, grams: 120, note: "2 unidades", food: huevo }
+  - { name: Aceite de oliva, grams: 10, food: aceite-de-oliva }
+  - { name: Sal, toTaste: true }
+  - { name: Ajo en polvo, toTaste: true }
+  - { name: Sazonador, toTaste: true }
+steps:
+  - Escurre bien el atún y el calabacín rallado, y mézclalos en un bol con el maíz, los huevos, la sal, el ajo en polvo y tu sazonador favorito.
+  - Forma bolitas con la masa y aplástalas ligeramente dándoles forma de tortita.
+  - Cocínalas en una sartén caliente con el aceite de oliva, dorándolas unos minutos por ambos lados hasta que cuajen por dentro.

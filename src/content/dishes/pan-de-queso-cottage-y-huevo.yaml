@@ -1,0 +1,22 @@
+name: Pan de queso cottage y huevo
+description: Panecillo tierno y alto en proteínas preparado al horno con queso cottage, huevo y mozzarella rallada.
+totalMinutes: 35
+difficulty: fácil
+servings: 4
+tags: [desayunos]
+videos:
+  - url: "https://www.youtube.com/watch?v=eQGbA2Lu-8I"
+    creator: YouTube
+ingredients:
+  - { name: Queso cottage, grams: 240, food: queso-cottage }
+  - { name: Huevos, grams: 120, note: "2 unidades", food: huevo }
+  - { name: Mozzarella rallada, grams: 40, note: "más un poco para espolvorear", food: mozzarella }
+  - { name: Aceite de oliva, grams: 14, food: aceite-de-oliva }
+  - { name: Levadura química, toTaste: true, note: "3 g" }
+  - { name: Ajo en polvo, toTaste: true }
+  - { name: Sal, toTaste: true }
+steps:
+  - Tritura el queso cottage junto con los huevos, la mozzarella rallada, el aceite de oliva, la levadura química, el ajo en polvo y la sal.
+  - Vierte la masa en un molde pequeño ligeramente engrasado y espolvorea un poco de mozzarella por encima.
+  - Hornea a 180 °C durante 25–30 minutos hasta que cuaje y tome un tono dorado.
+  - Deja templar unos minutos antes de desmoldar y cortar en porciones.

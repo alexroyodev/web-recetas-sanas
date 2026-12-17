@@ -583,3 +583,224 @@
   protein: 35.75
   carbs: 3.22
   fat: 25
+
+# --- Ampliación de catálogo (27 nuevas recetas) ---
+
+# Ni BEDCA ni USDA SR Legacy tienen ñoquis de patata; se usa la entrada FNDDS de USDA.
+- id: noquis
+  name: Ñoquis de patata
+  source: { database: USDA, reference: "2708722" }  # Gnocchi, potato (FNDDS)
+  kcal: 135
+  protein: 2.44
+  carbs: 17.2
+  fat: 6.33
+
+- id: atun-al-natural
+  name: Atún al natural en conserva, escurrido
+  source: { database: USDA, reference: "171986" }  # Fish, tuna, light, canned in water, without salt, drained solids
+  kcal: 116
+  protein: 25.51
+  carbs: 0
+  fat: 0.82
+
+- id: guisantes
+  name: Guisantes verdes, crudos
+  source: { database: USDA, reference: "170419" }  # Peas, green, raw
+  kcal: 81
+  protein: 5.42
+  carbs: 14.4
+  fat: 0.4
+
+- id: queso-feta
+  name: Queso feta
+  source: { database: USDA, reference: "173420" }  # Cheese, feta
+  kcal: 265
+  protein: 14.2
+  carbs: 3.88
+  fat: 21.5
+
+- id: jamon-cocido
+  name: Jamón cocido extra magro
+  source: { database: USDA, reference: "173863" }  # Ham, sliced, extra lean, prepackaged or deli
+  kcal: 107
+  protein: 16.85
+  carbs: 0.7
+  fat: 4.04
+
+# USDA 169214 "Corn, sweet, yellow, canned, whole kernel, drained solids" no pasa la
+# comprobación 4/4/9 (67 frente a 77,5); se usa la entrada oficial en conserva 170409.
+- id: maiz-dulce
+  name: Maíz dulce en conserva
+  source: { database: USDA, reference: "170409" }  # Corn, sweet, yellow, canned, brine pack, regular pack, solids and liquids
+  kcal: 61
+  protein: 1.95
+  carbs: 13.9
+  fat: 0.74
+
+- id: merluza
+  name: Merluza, cruda
+  source: { database: USDA, reference: "173713" }  # Fish, whiting, mixed species, raw
+  kcal: 90
+  protein: 18.31
+  carbs: 0
+  fat: 1.31
+
+- id: lubina
+  name: Lubina, cruda
+  source: { database: USDA, reference: "175142" }  # Fish, sea bass, mixed species, raw
+  kcal: 97
+  protein: 18.43
+  carbs: 0
+  fat: 2
+
+- id: boquerones
+  name: Boquerones frescos, crudos
+  source: { database: USDA, reference: "174182" }  # Fish, anchovy, european, raw
+  kcal: 131
+  protein: 20.35
+  carbs: 0
+  fat: 4.84
+
+- id: harina-de-garbanzo
+  name: Harina de garbanzo
+  source: { database: USDA, reference: "174288" }  # Chickpea flour (besan)
+  kcal: 387
+  protein: 22.39
+  carbs: 57.82
+  fat: 6.69
+
+- id: crema-de-almendras
+  name: Crema de almendras natural, sin sal
+  source: { database: USDA, reference: "168588" }  # Nuts, almond butter, plain, without salt added
+  kcal: 614
+  protein: 20.96
+  carbs: 18.82
+  fat: 55.5
+
+- id: semillas-de-canamo
+  name: Semillas de cáñamo peladas
+  source: { database: USDA, reference: "170148" }  # Seeds, hemp seed, hulled
+  kcal: 553
+  protein: 31.6
+  carbs: 8.67
+  fat: 48.8
+
+- id: aceite-de-coco
+  name: Aceite de coco
+  source: { database: USDA, reference: "171412" }  # Oil, coconut
+  kcal: 892
+  protein: 0
+  carbs: 0
+  fat: 99.1
+
+- id: queso-cottage
+  name: Queso cottage bajo en grasa (2 % grasa)
+  source: { database: USDA, reference: "172179" }  # Cheese, cottage, lowfat, 2% milkfat
+  kcal: 81
+  protein: 10.45
+  carbs: 4.76
+  fat: 2.27
+
+- id: ricota
+  name: Queso ricotta semidesnatado
+  source: { database: USDA, reference: "171248" }  # Cheese, ricotta, part skim milk
+  kcal: 138
+  protein: 11.39
+  carbs: 5.14
+  fat: 7.91
+
+- id: harina-de-trigo-integral
+  name: Harina de trigo integral
+  source: { database: USDA, reference: "168893" }  # Wheat flour, whole-grain
+  kcal: 340
+  protein: 13.21
+  carbs: 71.97
+  fat: 2.5
+
+- id: arandanos
+  name: Arándanos, crudos
+  source: { database: USDA, reference: "171711" }  # Blueberries, raw
+  kcal: 57
+  protein: 0.74
+  carbs: 14.49
+  fat: 0.33
+
+- id: aceitunas-negras
+  name: Aceitunas negras en conserva
+  source: { database: USDA, reference: "169094" }  # Olives, ripe, canned (small-extra large)
+  kcal: 116
+  protein: 0.84
+  carbs: 6.04
+  fat: 10.9
+
+- id: gambas
+  name: Gambas peladas, crudas
+  source: { database: USDA, reference: "175179" }  # Crustaceans, shrimp, raw
+  kcal: 85
+  protein: 20.1
+  carbs: 0
+  fat: 0.51
+
+- id: clara-de-huevo
+  name: Clara de huevo, cruda
+  source: { database: USDA, reference: "172183" }  # Egg, white, raw, fresh
+  kcal: 52
+  protein: 10.9
+  carbs: 0.73
+  fat: 0.17
+
+- id: bebida-de-soja
+  name: Bebida de soja sin azúcar
+  source: { database: USDA, reference: "175215" }  # Soymilk (all flavors), unsweetened, with added calcium, vitamins A and D
+  kcal: 33
+  protein: 2.86
+  carbs: 1.74
+  fat: 1.61
+
+- id: apio
+  name: Apio, crudo
+  source: { database: USDA, reference: "169988" }  # Celery, raw
+  kcal: 14
+  protein: 0.69
+  carbs: 2.97
+  fat: 0.17
+
+- id: repollo
+  name: Repollo, crudo
+  source: { database: USDA, reference: "169975" }  # Cabbage, raw
+  kcal: 25
+  protein: 1.28
+  carbs: 5.8
+  fat: 0.1
+
+- id: bacalao
+  name: Bacalao del Atlántico, crudo
+  source: { database: USDA, reference: "171955" }  # Fish, cod, Atlantic, raw
+  kcal: 82
+  protein: 17.81
+  carbs: 0
+  fat: 0.67
+
+- id: esparragos
+  name: Espárragos verdes, crudos
+  source: { database: USDA, reference: "168389" }  # Asparagus, raw
+  kcal: 20
+  protein: 2.2
+  carbs: 3.88
+  fat: 0.12
+
+- id: mantequilla
+  name: Mantequilla sin sal
+  source: { database: USDA, reference: "173430" }  # Butter, without salt
+  kcal: 717
+  protein: 0.85
+  carbs: 0.06
+  fat: 81.11
+
+- id: sardinas
+  name: Sardinas del Atlántico en aceite, escurridas
+  source: { database: USDA, reference: "175139" }  # Fish, sardine, Atlantic, canned in oil, drained solids with bone
+  kcal: 208
+  protein: 24.62
+  carbs: 0
+  fat: 11.45

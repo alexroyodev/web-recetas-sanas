@@ -1,0 +1,27 @@
+name: Wraps de zanahoria y de guisantes
+photo: wraps-de-zanahoria-y-de-guisantes.jpg
+description: Wraps finos de zanahoria y guisantes con huevo y queso, rellenos de crema de feta con yogur, jamón cocido y albahaca.
+totalMinutes: 20
+difficulty: fácil
+servings: 2
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DXJpwLFDQOQ/"
+    creator: hoycomemossano
+ingredients:
+  - { name: Zanahoria, grams: 100, food: zanahoria }
+  - { name: Guisantes, grams: 50, food: guisantes }
+  - { name: Huevos, grams: 120, note: "2 unidades", food: huevo }
+  - { name: Queso rallado, grams: 100, food: mozzarella }
+  - { name: Queso feta, grams: 50, food: queso-feta }
+  - { name: Yogur de cabra, grams: 50, food: yogur-griego }
+  - { name: Jamón cocido, grams: 40, food: jamon-cocido }
+  - { name: Albahaca, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+steps:
+  - Tritura por separado la zanahoria con 1 huevo y 50 g de queso rallado, y los guisantes con el otro huevo y los 50 g de queso restantes.
+  - Extiende cada mezcla sobre papel vegetal ligeramente engrasado formando una lámina fina.
+  - Hornea a 180 °C durante 20 minutos, o cocina en freidora de aire a 180 °C unos 10 minutos.
+  - Tritura el queso feta con el yogur hasta obtener una crema suave.
+  - Deja templar las bases, úntalas con la crema, añade el jamón cocido y la albahaca, salpimienta al gusto, enrolla y sirve.

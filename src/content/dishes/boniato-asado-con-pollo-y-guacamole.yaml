@@ -1,0 +1,30 @@
+name: Boniato asado con pollo especiado y guacamole
+description: Mitades de boniato asado rellenas de contramuslo de pollo especiado a la plancha, guacamole fresco, queso feta y jalapeños.
+totalMinutes: 45
+difficulty: fácil
+servings: 4
+tags: [bowls]
+videos:
+  - url: "https://www.instagram.com/reel/DfSlVkogtfp/"
+    creator: ericlahuerta
+ingredients:
+  - { name: Boniatos, grams: 500, note: "2 unidades", food: batata }
+  - { name: Contramuslos de pollo, grams: 400, note: "4 unidades", food: contramuslo-de-pollo }
+  - { name: Aguacates, grams: 300, note: "2 unidades", food: aguacate }
+  - { name: Tomates, grams: 240, note: "2 unidades", food: tomate }
+  - { name: Cebolla morada, grams: 80, food: cebolla-morada }
+  - { name: Queso feta, grams: 40, food: queso-feta }
+  - { name: Aceite de oliva, grams: 15, food: aceite-de-oliva }
+  - { name: Comino, toTaste: true, note: "7 g" }
+  - { name: Pimentón, toTaste: true, note: "7 g" }
+  - { name: Curry, toTaste: true, note: "7 g" }
+  - { name: Zumo de lima, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Jalapeños encurtidos, toTaste: true }
+  - { name: Orégano, toTaste: true }
+steps:
+  - Parte los boniatos por la mitad a lo largo, salpimienta, añade parte del aceite de oliva y ásalos a 200 °C unos 35–40 minutos hasta que estén tiernos.
+  - Marina los contramuslos de pollo con el comino, el pimentón, el curry, un chorrito de zumo de lima, aceite, sal y pimienta; cocínalos a la plancha y córtalos en tiras.
+  - Machaca el aguacate con zumo de lima, aceite, sal y pimienta, y mézclalo con la cebolla morada y el tomate picados en dados pequeños.
+  - Monta los boniatos asados con las tiras de pollo y el guacamole por encima, y termina con queso feta desmenuzado, jalapeños encurtidos y orégano.

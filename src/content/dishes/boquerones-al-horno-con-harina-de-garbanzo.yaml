@@ -1,0 +1,20 @@
+name: Boquerones al horno con harina de garbanzo
+description: Boquerones limpios rebozados en harina de garbanzo y horneados en pocos minutos con un toque de aceite y zumo de limón.
+totalMinutes: 15
+difficulty: fácil
+servings: 4
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DI05f_iIV5W/"
+    creator: tictacyummy
+ingredients:
+  - { name: Boquerones limpios, grams: 500, food: boquerones }
+  - { name: Harina de garbanzo, grams: 60, food: harina-de-garbanzo }
+  - { name: Aceite de oliva, grams: 10, note: "en pulverizador", food: aceite-de-oliva }
+  - { name: Zumo de limón, grams: 20, food: zumo-de-limon }
+  - { name: Sal, toTaste: true }
+steps:
+  - Sala los boquerones limpios y sécalos bien con papel absorbente.
+  - Pásalos ligeramente por harina de garbanzo sacudiendo el exceso y colócalos en una bandeja con papel de horno.
+  - Pulveriza el aceite de oliva por ambos lados.
+  - Hornea a 180 °C durante 7 minutos hasta que queden crujientes y sirve con el zumo de limón por encima.

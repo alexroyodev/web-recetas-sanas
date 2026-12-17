@@ -1,0 +1,20 @@
+name: Sardinas al horno con limón, ajo y perejil
+description: Sardinas enteras asadas al horno y terminadas con un aliño aromático de aceite de oliva, ajo, perejil y ralladura de limón.
+totalMinutes: 20
+difficulty: fácil
+servings: 4
+videos:
+  - url: "https://www.tiktok.com/@lasrecetasdemj/video/7682408204021648662"
+    creator: lasrecetasdemj
+ingredients:
+  - { name: Sardinas limpias, grams: 800, note: "de 1 kg entero", food: sardinas }
+  - { name: Aceite de oliva, grams: 30, food: aceite-de-oliva }
+  - { name: Ajo, grams: 10, note: "2 dientes", food: ajo }
+  - { name: Zumo y ralladura de limón, grams: 20, food: zumo-de-limon }
+  - { name: Sal gorda, toTaste: true }
+  - { name: Perejil fresco, toTaste: true }
+steps:
+  - Sazona las sardinas limpias con sal gorda por dentro y por fuera y colócalas en una bandeja de horno.
+  - Hornea a 200 °C durante 10–12 minutos, o en freidora de aire a 190 °C durante 8–10 minutos.
+  - Tritura el perejil fresco, los dientes de ajo y el aceite de oliva, y mezcla con el zumo y la ralladura de limón.
+  - Sirve las sardinas recién hechas regadas con el aceite de ajo, perejil y limón por encima.

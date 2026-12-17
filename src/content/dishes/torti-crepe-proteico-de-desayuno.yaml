@@ -1,0 +1,23 @@
+name: Torti-crepe proteico de desayuno
+photo: torti-crepe-proteico-de-desayuno.jpg
+description: Crepe fina de huevo con canela rellena de plátano, yogur, crema de almendras y semillas de cáñamo.
+totalMinutes: 10
+difficulty: fácil
+servings: 1
+tags: [desayunos]
+videos:
+  - url: "https://www.instagram.com/reel/DX_qyHZNKbv/"
+    creator: hoycomemossano
+ingredients:
+  - { name: Huevo, grams: 60, note: "1 unidad", food: huevo }
+  - { name: Plátano, grams: 120, food: platano }
+  - { name: Yogur de coco, grams: 80, note: "de coco o natural", food: yogur-desnatado-natural }
+  - { name: Crema de almendras, grams: 20, food: crema-de-almendras }
+  - { name: Semillas de cáñamo, grams: 10, food: semillas-de-canamo }
+  - { name: Aceite de coco, grams: 5, food: aceite-de-coco }
+  - { name: Canela, toTaste: true }
+steps:
+  - Bate el huevo con canela al gusto.
+  - Cuájalo en una sartén con el aceite de coco formando una crepe fina.
+  - Rellena con el plátano, el yogur, la crema de almendras y las semillas de cáñamo.
+  - Dobla y sirve al momento.

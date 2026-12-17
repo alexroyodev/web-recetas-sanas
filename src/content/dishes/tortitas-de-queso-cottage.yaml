@@ -1,0 +1,18 @@
+name: Tortitas de queso cottage
+photo: tortitas-de-queso-cottage.jpg
+description: Tortitas esponjosas y altas en proteína elaboradas en diez minutos con huevo, queso cottage y avena.
+totalMinutes: 10
+difficulty: fácil
+servings: 1
+tags: [desayunos]
+videos:
+  - url: "https://www.instagram.com/reel/DgvQTfeRAaX/"
+    creator: blancanutri
+ingredients:
+  - { name: Huevo, grams: 60, note: "1 unidad", food: huevo }
+  - { name: Queso cottage, grams: 100, food: queso-cottage }
+  - { name: Harina de avena, grams: 15, note: "1 cucharada", food: copos-de-avena }
+steps:
+  - Tritura el huevo, el queso cottage y la harina de avena con una batidora de mano hasta obtener una masa homogénea.
+  - Vierte pequeñas porciones en una sartén precalentada a fuego medio.
+  - Cocina vuelta y vuelta hasta que cuajen y se doren por ambos lados.

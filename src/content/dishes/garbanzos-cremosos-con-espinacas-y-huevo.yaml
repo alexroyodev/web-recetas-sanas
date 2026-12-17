@@ -1,0 +1,25 @@
+name: Garbanzos cremosos con espinacas y huevo duro
+description: Guiso cremoso de garbanzos y espinacas en caldo especiado, terminado con huevo duro picado por encima.
+totalMinutes: 25
+difficulty: fácil
+servings: 3
+tags: [bowls]
+videos:
+  - url: "https://www.instagram.com/reel/DffZYE-Ouv0/"
+    creator: shoothecook
+ingredients:
+  - { name: Cebolla, grams: 150, food: cebolla }
+  - { name: Ajo, grams: 10, note: "2 dientes", food: ajo }
+  - { name: Garbanzos cocidos escurridos, grams: 400, food: garbanzos-cocidos }
+  - { name: Espinacas frescas, grams: 200, food: espinacas }
+  - { name: Huevos duros, grams: 240, note: "4 unidades", food: huevo }
+  - { name: Aceite de oliva, grams: 15, food: aceite-de-oliva }
+  - { name: Agua o caldo, toTaste: true, note: "800 ml" }
+  - { name: Pimentón dulce, toTaste: true, note: "6 g (opcional)" }
+  - { name: Comino, toTaste: true, note: "3 g (opcional)" }
+steps:
+  - Sofríe la cebolla y el ajo picados en una olla con el aceite de oliva.
+  - Añade los garbanzos, el agua o caldo y las especias; cocina unos 10 minutos.
+  - Tritura un cazo del guiso y devuélvelo a la olla para aportar cremosidad.
+  - Incorpora las espinacas frescas y remueve hasta que se ablanden.
+  - Sirve caliente con el huevo duro picado por encima.

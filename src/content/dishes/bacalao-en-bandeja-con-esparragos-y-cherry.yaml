@@ -1,0 +1,26 @@
+name: Bacalao en bandeja con espárragos y cherry
+description: Filetes de bacalao fresco horneados en una sola bandeja sobre cama de calabacín con espárragos verdes y tomates cherry.
+totalMinutes: 35
+difficulty: fácil
+servings: 3
+videos:
+  - url: "https://www.tiktok.com/@yaidymakes_es/video/7613439946359131422"
+    creator: yaidymakes_es
+ingredients:
+  - { name: Bacalao fresco, grams: 820, note: "3 filetes grandes", food: bacalao }
+  - { name: Espárragos, grams: 450, note: "1 manojo", food: esparragos }
+  - { name: Tomates cherry, grams: 300, food: tomate }
+  - { name: Calabaza amarilla o calabacín, grams: 300, note: "2 pequeños", food: calabacin }
+  - { name: Aceite de oliva, grams: 28, food: aceite-de-oliva }
+  - { name: Mantequilla, grams: 20, food: mantequilla }
+  - { name: Pimentón, toTaste: true }
+  - { name: Ajo en polvo, toTaste: true }
+  - { name: Cebolla en polvo, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Perejil, toTaste: true }
+steps:
+  - Precalienta el horno a 200 °C y cubre la base de una bandeja con rodajas aliñadas de calabaza amarilla o calabacín.
+  - Sazona los filetes de bacalao con el pimentón, el ajo en polvo, la cebolla en polvo, la sal, la pimienta y el perejil, y colócalos sobre la cama de verdura.
+  - Rodea el pescado con los espárragos y los tomates cherry mezclados con el aceite de oliva y sal, y reparte la mantequilla sobre el bacalao.
+  - Hornea durante 25 minutos hasta que el bacalao esté opaco y se desmenuce con facilidad.

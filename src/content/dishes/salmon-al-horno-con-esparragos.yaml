@@ -1,0 +1,19 @@
+name: Salmón al horno con espárragos
+description: Lomos de salmón con piel horneados junto a espárragos verdes con ajo, aceite de oliva y limón.
+totalMinutes: 30
+difficulty: fácil
+servings: 4
+ingredients:
+  - { name: Salmón con piel, grams: 680, note: "4 filetes de 170 g", food: salmon }
+  - { name: Espárragos, grams: 454, food: esparragos }
+  - { name: Aceite de oliva, grams: 28, food: aceite-de-oliva }
+  - { name: Limón, grams: 40, note: "zumo y rodajas", food: zumo-de-limon }
+  - { name: Ajo, grams: 15, note: "3 dientes", food: ajo }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Eneldo o perejil, toTaste: true }
+steps:
+  - Precalienta el horno a 200 °C, seca los filetes de salmón y recorta los extremos duros de los espárragos.
+  - Coloca el salmón y los espárragos en una bandeja o en papillotes junto con el aceite de oliva, el ajo picado, el limón, la sal, la pimienta y el eneldo o perejil.
+  - Hornea durante 20–25 minutos según el grosor del salmón.
+  - Abre los papillotes con cuidado por el vapor, si los has usado, y sirve de inmediato.

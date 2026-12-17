@@ -1,0 +1,22 @@
+name: Bandeja de brócoli, huevo y queso al horno
+photo: bandeja-de-brocoli-huevo-y-queso.jpg
+description: Base fina de brócoli blanqueado, huevo batido y queso rallado horneada hasta quedar dorada y lista para cortar en porciones.
+totalMinutes: 25
+difficulty: fácil
+servings: 2
+tags: [bowls]
+videos:
+  - url: "https://www.instagram.com/reel/DdrauoMxufg/"
+    creator: saludablenutricion1
+ingredients:
+  - { name: Brócoli, grams: 400, food: brocoli }
+  - { name: Huevos, grams: 120, note: "2 unidades", food: huevo }
+  - { name: Queso rallado, grams: 100, food: mozzarella }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+steps:
+  - Precalienta el horno a 180 °C y blanquea los arbolitos de brócoli en agua hirviendo durante 3–4 minutos.
+  - Escurre bien el brócoli y colócalo sobre una bandeja cubierta con papel de horno.
+  - Añade los huevos batidos, la mitad del queso rallado, sal y pimienta; aplasta con un tenedor formando una capa uniforme.
+  - Cubre la superficie con el resto del queso rallado.
+  - Hornea 15–20 minutos hasta que el queso esté dorado, deja templar y corta en cuadrados.

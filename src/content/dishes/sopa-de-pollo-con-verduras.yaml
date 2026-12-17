@@ -1,0 +1,28 @@
+name: Sopa de pollo con verduras
+description: Sopa reconfortante de pollo cocido a fuego lento con calabacín, apio, repollo, espinacas y un toque de cúrcuma.
+totalMinutes: 45
+difficulty: fácil
+servings: 3
+tags: [bowls]
+videos:
+  - url: "https://www.tiktok.com/@glucochefpro/video/7624231672367648001"
+    creator: glucochefpro
+ingredients:
+  - { name: Pollo con hueso, grams: 500, food: contramuslo-de-pollo }
+  - { name: Cebolla, grams: 80, note: "media", food: cebolla }
+  - { name: Ajo, grams: 10, note: "2 dientes", food: ajo }
+  - { name: Calabacín, grams: 150, food: calabacin }
+  - { name: Apio, grams: 60, food: apio }
+  - { name: Col o repollo, grams: 80, food: repollo }
+  - { name: Espinacas frescas, grams: 50, food: espinacas }
+  - { name: Aceite de oliva, grams: 14, food: aceite-de-oliva }
+  - { name: Agua, toTaste: true, note: "1 L" }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Cúrcuma, toTaste: true }
+  - { name: Cilantro, toTaste: true }
+steps:
+  - Sofríe la cebolla y el ajo picados en el aceite de oliva durante 2–3 minutos.
+  - Dora el pollo 3–5 minutos, añade el agua, la sal, la pimienta y la cúrcuma y deja hervir 20–25 minutos.
+  - Incorpora el apio, la col y el calabacín troceados y cocina 10 minutos más.
+  - Añade las espinacas frescas y el cilantro, cocina 2–3 minutos y retira del fuego.

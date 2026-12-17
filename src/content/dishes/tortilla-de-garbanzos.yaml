@@ -1,0 +1,20 @@
+name: Tortilla de garbanzos
+description: Tortilla jugosa y proteica de garbanzos machacados con mozzarella y huevo, cuajada en sartén en quince minutos.
+totalMinutes: 15
+difficulty: fácil
+servings: 2
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/Df67CR-IfhC/"
+    creator: maydenyt
+ingredients:
+  - { name: Garbanzos cocidos, grams: 400, food: garbanzos-cocidos }
+  - { name: Huevos, grams: 240, note: "4 unidades", food: huevo }
+  - { name: Mozzarella, grams: 30, food: mozzarella }
+  - { name: Aceite de oliva, grams: 5, note: "en spray", food: aceite-de-oliva }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Machaca los garbanzos cocidos y mézclalos con la mozzarella.
+  - Añade los huevos batidos con sal y pimienta negra e integra bien.
+  - Cuaja en una sartén engrasada con aceite durante 3–4 minutos por cada lado, como una tortilla.

@@ -1,0 +1,23 @@
+name: Pechugas rellenas de espinacas y queso
+description: Pechugas de pollo al horno rellenas de espinacas, calabacín y queso cremoso acompañadas de brócoli asado.
+totalMinutes: 40
+difficulty: fácil
+servings: 3
+videos:
+  - url: "https://www.youtube.com/shorts/31Q3_cmJgfQ"
+    creator: YouTube
+ingredients:
+  - { name: Pechugas de pollo, grams: 600, note: "3 medianas", food: pechuga-de-pollo }
+  - { name: Espinacas frescas, grams: 60, food: espinacas }
+  - { name: Calabacín, grams: 200, note: "mitad rallado para el relleno y mitad en trozos", food: calabacin }
+  - { name: Queso crema o rallado, grams: 120, food: queso-crema-light }
+  - { name: Brócoli, grams: 270, food: brocoli }
+  - { name: Aceite de oliva, grams: 28, food: aceite-de-oliva }
+  - { name: Ajo, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+steps:
+  - Mezcla las espinacas picadas, la mitad del calabacín rallado y bien escurrido, el queso, el ajo, la sal y la pimienta.
+  - Abre las pechugas de pollo en libro y rellénalas con la mezcla anterior.
+  - Colócalas en una fuente de horno con el brócoli y el resto del calabacín en trozos alrededor, y reparte por encima el aceite de oliva, la sal y la pimienta.
+  - Hornea a 190–200 °C durante 25–35 minutos hasta que el pollo esté bien cocinado y deja reposar unos minutos antes de servir.

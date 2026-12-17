@@ -1,0 +1,28 @@
+name: Ensalada de garbanzos, aguacate y feta
+photo: ensalada-de-garbanzos-aguacate-y-feta.jpg
+description: Ensalada fresca y saciante de garbanzos con aguacate, queso feta, aceitunas y vinagreta de miel y mostaza.
+totalMinutes: 15
+difficulty: fácil
+servings: 1
+tags: [bowls]
+videos:
+  - url: "https://www.instagram.com/reel/DGdH5Xhg52z/"
+    creator: comeypedalea
+ingredients:
+  - { name: Garbanzos cocidos, grams: 150, food: garbanzos-cocidos }
+  - { name: Pepino, grams: 100, note: "medio", food: pepino }
+  - { name: Tomates cherry, grams: 120, food: tomate }
+  - { name: Cebolla morada, grams: 50, note: "media", food: cebolla-morada }
+  - { name: Aguacate, grams: 60, note: "medio pequeño", food: aguacate }
+  - { name: Queso feta, grams: 30, food: queso-feta }
+  - { name: Aceitunas, grams: 40, food: aceitunas-negras }
+  - { name: Aceite de oliva, grams: 15, food: aceite-de-oliva }
+  - { name: Miel, grams: 7, food: miel }
+  - { name: Mostaza de Dijon, grams: 7, food: mostaza }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Corta el pepino, los tomates cherry, la cebolla morada y el aguacate.
+  - Mezcla todo en un bol con los garbanzos cocidos, el queso feta desmigado y las aceitunas.
+  - Bate el aceite de oliva con la miel, la mostaza de Dijon, sal y pimienta para preparar el aliño.
+  - Aliña la ensalada justo antes de servir y mezcla bien.

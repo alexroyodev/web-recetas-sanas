@@ -1,0 +1,22 @@
+name: Flan proteico de plátano y huevo
+description: Flan ligero al baño maría elaborado con plátano maduro, huevo, claras y bebida de soja, servido con frutos rojos.
+totalMinutes: 35
+difficulty: fácil
+servings: 2
+tags: [desayunos, postres]
+videos:
+  - url: "https://www.youtube.com/shorts/_4wICNzfmgw"
+    creator: YouTube
+ingredients:
+  - { name: Huevos, grams: 120, note: "2 unidades", food: huevo }
+  - { name: Claras líquidas, grams: 120, food: clara-de-huevo }
+  - { name: Bebida de soja sin azúcar, grams: 200, note: "o leche desnatada", food: bebida-de-soja }
+  - { name: Plátano maduro, grams: 120, food: platano }
+  - { name: Arándanos y frambuesas, grams: 80, food: arandanos }
+  - { name: Vainilla, toTaste: true }
+  - { name: Canela, toTaste: true }
+steps:
+  - Tritura los huevos, las claras líquidas, la bebida de soja, el plátano maduro, la vainilla y la canela hasta lograr una mezcla homogénea.
+  - Vierte la mezcla en moldes individuales aptos para horno.
+  - Hornea al baño maría a 180 °C durante 25–30 minutos, hasta que el flan quede cuajado.
+  - Deja enfriar por completo y sirve acompañado de los arándanos y las frambuesas.

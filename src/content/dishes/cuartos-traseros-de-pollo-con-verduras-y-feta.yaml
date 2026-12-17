@@ -1,0 +1,32 @@
+name: Cuartos traseros de pollo con verduras y feta al horno
+photo: cuartos-traseros-de-pollo-con-verduras-y-feta.jpg
+description: Pollo marinado al limón y hierbas asado en bandeja con verduras mediterráneas, aceitunas negras y queso feta.
+totalMinutes: 65
+difficulty: fácil
+servings: 4
+videos:
+  - url: "https://www.youtube.com/watch?v=I8Lldqgk_9E"
+    creator: Lidl España
+ingredients:
+  - { name: Cuartos traseros de pollo, grams: 1200, note: "4 unidades", food: contramuslo-de-pollo }
+  - { name: Calabacín, grams: 150, note: "medio", food: calabacin }
+  - { name: Zanahorias, grams: 300, food: zanahoria }
+  - { name: Pimiento verde, grams: 120, food: pimiento-verde }
+  - { name: Cebolla roja, grams: 80, note: "media", food: cebolla-morada }
+  - { name: Tomates cherry, grams: 200, food: tomate }
+  - { name: Aceitunas negras sin hueso, grams: 80, food: aceitunas-negras }
+  - { name: Queso feta, grams: 80, food: queso-feta }
+  - { name: Aceite de oliva, grams: 30, food: aceite-de-oliva }
+  - { name: Zumo de limón, grams: 40, food: zumo-de-limon }
+  - { name: Ajo, grams: 15, food: ajo }
+  - { name: Mostaza, grams: 10, food: mostaza }
+  - { name: Orégano, toTaste: true }
+  - { name: Tomillo, toTaste: true }
+  - { name: Perejil, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Corta el calabacín en medias lunas, las zanahorias a lo largo, el pimiento verde en juliana y la cebolla roja en plumas; mezcla con los tomates cherry.
+  - Mezcla el aceite de oliva, el zumo de limón, los ajos picados, la mostaza, el orégano, el tomillo, el perejil, sal y pimienta; reparte la marinada entre las verduras y el pollo y deja reposar 15 minutos.
+  - Hornea el pollo y las verduras a 210 °C durante 30 minutos tapados con papel de aluminio.
+  - Destapa, añade el queso feta desmigado y las aceitunas negras y hornea 15 minutos más hasta dorar la piel.

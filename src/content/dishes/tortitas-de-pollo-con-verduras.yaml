@@ -1,0 +1,27 @@
+name: Tortitas de pollo con verduras
+description: Tortitas jugosas de pollo picado con pimientos, cebolla, mozzarella y yogur griego listas en veinte minutos.
+totalMinutes: 20
+difficulty: fácil
+servings: 2
+tags: [comida-rapida]
+videos:
+  - url: "https://www.tiktok.com/@cuidando46/video/7610244169751170324"
+    creator: cuidando46
+ingredients:
+  - { name: Pechuga de pollo picada, grams: 400, food: pechuga-de-pollo }
+  - { name: Mozzarella rallada, grams: 60, food: mozzarella }
+  - { name: Huevo, grams: 60, note: "1 unidad", food: huevo }
+  - { name: Pimiento rojo, grams: 80, food: pimiento-rojo }
+  - { name: Pimiento verde, grams: 80, food: pimiento-verde }
+  - { name: Cebolla, grams: 80, food: cebolla }
+  - { name: Yogur griego natural, grams: 40, note: "o requesón", food: yogur-griego }
+  - { name: Aceite de oliva, grams: 10, food: aceite-de-oliva }
+  - { name: Sal, toTaste: true }
+  - { name: Ajo en polvo, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Pimentón, toTaste: true }
+steps:
+  - Mezcla en un bol la pechuga de pollo picada, la mozzarella rallada, el huevo, los pimientos y la cebolla picados finos y el yogur griego.
+  - Sazona con sal, ajo en polvo, pimienta y pimentón y remueve hasta obtener una masa homogénea.
+  - Forma tortitas medianas presionando ligeramente con las manos.
+  - Dóralas en una sartén con el aceite de oliva 3–4 minutos por cada lado, o cocínalas en freidora de aire a 180 °C durante 12–15 minutos dando la vuelta a mitad de cocción.

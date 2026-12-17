@@ -1,0 +1,26 @@
+name: Garbanzos con gambas
+photo: garbanzos-con-gambas.jpg
+description: Guiso marinero de garbanzos y verduras cocinado en fumet casero de cáscaras de gamba y terminado con gambas.
+totalMinutes: 40
+difficulty: fácil
+servings: 4
+tags: [bowls]
+videos:
+  - url: "https://www.instagram.com/reel/DHIsxt0tJs0/"
+    creator: paufeel
+ingredients:
+  - { name: Gambas peladas, grams: 500, note: "de 1 kg con cáscara", food: gambas }
+  - { name: Garbanzos cocidos, grams: 500, food: garbanzos-cocidos }
+  - { name: Pimiento rojo, grams: 90, note: "medio", food: pimiento-rojo }
+  - { name: Puerros, grams: 160, note: "2 pequeños", food: puerro }
+  - { name: Zanahorias, grams: 160, note: "2 unidades", food: zanahoria }
+  - { name: Aceite de oliva, grams: 20, food: aceite-de-oliva }
+  - { name: Agua, toTaste: true, note: "1,5 L" }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta negra, toTaste: true }
+steps:
+  - Pela las gambas y reserva la carne; sofríe las cáscaras con el aceite de oliva aplastándolas para extraer el jugo.
+  - Añade el agua, hierve 15 minutos y cuela el caldo resultante.
+  - Vuelve el caldo a la olla con las verduras troceadas y los garbanzos; hierve 15 minutos a fuego medio.
+  - Tritura las verduras junto con un cazo de garbanzos y devuélvelo al guiso para espesarlo.
+  - Añade las gambas peladas, cocina 2 minutos más y sirve con perejil.

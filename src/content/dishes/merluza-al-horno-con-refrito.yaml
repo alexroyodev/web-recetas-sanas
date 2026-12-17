@@ -1,0 +1,28 @@
+name: Merluza al horno con refrito de ajo y pimentón
+photo: merluza-al-horno-con-refrito.jpg
+description: Supremas de merluza horneadas sobre cama de patatas, pimientos y cebolla, rematadas con un refrito de ajo, pimentón y vinagre.
+totalMinutes: 40
+difficulty: fácil
+servings: 4
+videos:
+  - url: "https://www.instagram.com/reel/DgxVUOro9e-/"
+    creator: danieleandome
+ingredients:
+  - { name: Merluza en supremas, grams: 1000, food: merluza }
+  - { name: Patatas, grams: 600, note: "3 unidades", food: patata }
+  - { name: Pimientos verdes italianos, grams: 200, note: "2 unidades", food: pimiento-verde }
+  - { name: Pimiento rojo, grams: 180, food: pimiento-rojo }
+  - { name: Cebolla, grams: 80, note: "media unidad", food: cebolla }
+  - { name: Aceite de oliva, grams: 30, food: aceite-de-oliva }
+  - { name: Ajo, grams: 15, note: "3 dientes", food: ajo }
+  - { name: Vino blanco, toTaste: true, note: "100 ml" }
+  - { name: Pimentón dulce, toTaste: true, note: "3 g" }
+  - { name: Vinagre de manzana, toTaste: true, note: "5 ml" }
+  - { name: Perejil, toTaste: true }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+steps:
+  - Coloca las patatas en rodajas, los pimientos y la cebolla en una bandeja de horno con un poco de aceite de oliva, sal y pimienta; hornea a 200 °C unos 25 minutos.
+  - Pon encima las supremas de merluza salpimentadas, riega con el vino blanco y hornea 12–15 minutos más hasta que el pescado esté en su punto.
+  - Calienta el resto del aceite en una sartén con los ajos laminados hasta dorarlos; retira del fuego y añade el pimentón dulce, el vinagre de manzana y el perejil picado.
+  - Vierte el refrito caliente sobre la merluza recién salida del horno y sirve al momento.

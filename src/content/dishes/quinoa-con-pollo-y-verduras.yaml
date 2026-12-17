@@ -1,0 +1,25 @@
+name: Quinoa con pollo y verduras
+description: Bowl salteado de quinoa esponjosa con dados de pechuga de pollo, verduras crujientes y un toque fresco de limón.
+totalMinutes: 25
+difficulty: fácil
+servings: 2
+tags: [bowls]
+videos:
+  - url: "https://www.tiktok.com/@phillips.nutrition1/video/7616459598677036310"
+    creator: phillips.nutrition1
+ingredients:
+  - { name: Quinoa en seco, grams: 80, food: quinoa }
+  - { name: Pechuga de pollo, grams: 200, food: pechuga-de-pollo }
+  - { name: Verduras mixtas, grams: 150, note: "brócoli, pimiento, calabacín o zanahoria", food: calabacin }
+  - { name: Cebolla, grams: 30, food: cebolla }
+  - { name: Ajo, grams: 5, note: "1 diente", food: ajo }
+  - { name: Aceite de oliva, grams: 14, food: aceite-de-oliva }
+  - { name: Zumo de limón, grams: 20, food: zumo-de-limon }
+  - { name: Sal, toTaste: true }
+  - { name: Pimienta, toTaste: true }
+  - { name: Cúrcuma o pimentón, toTaste: true }
+steps:
+  - Lava bien la quinoa y cuécela con 160 g de agua durante 12–15 minutos; déjala reposar 5 minutos y suéltala con un tenedor.
+  - Sofríe el ajo y la cebolla en el aceite de oliva, añade la pechuga de pollo en cubos sazonada y cocina 6–8 minutos.
+  - Incorpora las verduras mixtas troceadas y saltea 3–4 minutos hasta que queden al dente.
+  - Mezcla el salteado con la quinoa cocida y termina con el zumo de limón.

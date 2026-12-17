@@ -1,0 +1,24 @@
+name: Salmón en papillote con verduras
+photo: salmon-en-papillote-con-verduras.jpg
+description: Lomo de salmón cocinado en papillote sobre láminas de calabacín, zanahoria y tomates cherry con salsa cremosa de queso, eneldo y mostaza.
+totalMinutes: 15
+difficulty: fácil
+servings: 1
+tags: [comida-rapida]
+videos:
+  - url: "https://www.instagram.com/reel/DSAy1HLCCsd/"
+    creator: martamchef6
+ingredients:
+  - { name: Salmón, grams: 180, note: "1 rodaja o lomo", food: salmon }
+  - { name: Zanahoria, grams: 80, food: zanahoria }
+  - { name: Calabacín, grams: 150, note: "1 pequeño", food: calabacin }
+  - { name: Tomates cherry, grams: 100, food: tomate }
+  - { name: Queso crema, grams: 25, food: queso-crema-light }
+  - { name: Aceite de oliva, grams: 14, food: aceite-de-oliva }
+  - { name: Eneldo, toTaste: true }
+  - { name: Mostaza de Dijon, toTaste: true }
+steps:
+  - Corta el calabacín y la zanahoria en láminas finas con ayuda de un pelador.
+  - Mezcla en un cuenco el queso crema con el aceite de oliva, el eneldo y la mostaza de Dijon.
+  - Coloca las verduras y los tomates cherry sobre una hoja de papel de horno, dispón el salmón encima, cubre con la crema y cierra bien el papillote.
+  - Cocina en freidora de aire a 200 °C durante 8–10 minutos, o en el horno a 180 °C durante 12 minutos.
