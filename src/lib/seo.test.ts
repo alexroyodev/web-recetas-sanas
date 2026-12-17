@@ -356,6 +356,7 @@ describe('buildRobotsTxt (RF-5)', () => {
         'Allow: /',
         'Disallow: /moderar',
         'Disallow: /enviar-video',
+        'Disallow: /suscribirse',
         '',
         'Sitemap: https://pecasano.es/sitemap.xml',
         '',

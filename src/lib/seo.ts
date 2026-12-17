@@ -194,6 +194,7 @@ export function buildRobotsTxt(siteUrl: string): string {
     'Allow: /',
     'Disallow: /moderar',
     'Disallow: /enviar-video',
+    'Disallow: /suscribirse',
     '',
     `Sitemap: ${sitemapUrl}`,
     '',
